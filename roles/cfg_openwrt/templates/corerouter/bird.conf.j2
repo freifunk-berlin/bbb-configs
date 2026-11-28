@@ -145,13 +145,26 @@ protocol pipe {
 	export where source = RTS_BABEL;
 }
 
+{# netifd flushes the addresses of the tunnels when it adds them to the VRF
+   and tunspace sets their IPv4 address only once. Without an address on the
+   outgoing device the kernel finds no source address for packets of the
+   router itself (ping, collectd, prometheus-push) and fails with EINVAL,
+   so name one: the management address, else the one of a Freifunk network. #}
+{% set own_networks = networks | selectattr('assignments', 'defined')
+   | selectattr('assignments', 'contains', inventory_hostname)
+   | reject('in', direct_internet_networks) | list %}
+{% set src_network = (own_networks | selectattr('role', 'equalto', 'mgmt') | list
+   + own_networks | selectattr('role', 'equalto', 'dhcp') | list) | first %}
 protocol kernel {
 	vrf "vrf_freifunk";
 	kernel table 30;
 	ipv4 {
 		table v4_freifunk_vrf;
 		import none;
-		export all;
+		export filter {
+			krt_prefsrc = {{ src_network['prefix'] | ansible.utils.ipaddr(src_network['assignments'][inventory_hostname]) | ansible.utils.ipaddr('address') }};
+			accept;
+		};
 	};
 }
 
