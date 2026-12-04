@@ -1,0 +1,107 @@
+---
+location: tub-hft
+location_nice: "Hochfrequenztechnik, Einsteinufer 25, Berlin"
+latitude: 52.515378
+longitude: 13.325780
+contact_nickname: "akira"
+contacts:
+  - "https://config.berlin.freifunk.net/contact/8682/InR1Yi1oZnQi.axKOeA.EQYrtTQevaY7mj5oYW9J3ZXoRh0"
+
+hosts:
+  - hostname: tub-hft-core
+    role: corerouter
+    model: "cudy_wr3000e-v1"
+    wireless_profile: freifunk_default
+    # custom switch config script. Should be applied with a mechanism, that
+    # includes files into root files system later on.
+    host__rclocal__to_merge:
+      - |
+        # untag VID_10 on lan1 for antennas traffic
+        uci set network.vlan_10.ports='wan:t lan1:u lan2:t lan3:t lan4:t'
+        # other ports DHCP untagged
+        uci set network.vlan_40.ports='wan:t lan1:t lan2:u lan3:u lan4:u'
+        uci commit network; reload_config
+
+
+#snmp_devices:
+#  - hostname: tub-hft-ilr
+#    address: 10.248.158.98
+#    snmp_profile: airos_8
+
+# got following prefixes:
+# Router:  10.248.158.192/26
+# --DHCP:  10.248.158.192/27
+# --MESH:  10.248.158.224/28
+# --MGMT:  10.248.158.240/28
+
+ipv6_prefix: "2001:bf7:800:2d00::/56"
+
+
+networks:
+  # MESH - ilr
+  - vid: 10
+    role: mesh
+    name: mesh_ilr
+    prefix: 10.248.158.225/32
+    ipv6_subprefix: -10
+
+  # MESH - 5 GHz 802.11s
+  - vid: 20
+    role: mesh
+    name: mesh_5ghz
+    prefix: 10.248.158.226/32
+    ipv6_subprefix: -20
+    mesh_ap: tub-hft-core
+    mesh_radio: 11a_standard
+    mesh_iface: mesh
+
+  # MESH - 2.4 GHz 802.11s
+  - vid: 21
+    role: mesh
+    name: mesh_2ghz
+    prefix: 10.248.158.227/32
+    ipv6_subprefix: -21
+    # make mesh_metric for 2GHz worse than 5GHz
+    mesh_metric_lqm: ["default 0.8"]
+    mesh_ap: tub-hft-core
+    mesh_radio: 11g_standard
+    mesh_iface: mesh
+
+  # DHCP
+  - vid: 40
+    role: dhcp
+    inbound_filtering: false
+    enforce_client_isolation: false
+    prefix: 10.248.158.192/27
+    ipv6_subprefix: 0
+    assignments:
+      tub-hft-core: 1      # 10.248.158.193
+      tub-hft-reserved: 3  # 10.248.158.195
+
+
+  # MGMT
+  - vid: 416
+    role: mgmt
+    prefix: 10.248.158.240/28
+    gateway: 1
+    dns: 1
+    ipv6_subprefix: 1
+    assignments:
+      tub-hft-core: 1  # 10.248.158.241
+      tub-hft-ilr: 2   # 10.248.158.242
+
+
+# AP-id, wifi-channel, bandwidth, txpower
+location__channel_assignments_11a_standard__to_merge:
+  tub-hft-core: 36-40
+
+# AP-id, wifi-channel, bandwidth, txpower
+location__channel_assignments_11g_standard__to_merge:
+  tub-hft-core: 13-20
+
+
+location__ssh_keys__to_merge:
+  - comment: kian FFAG
+    key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE463xXlTla0ewJIte7HtYgNfIuAFIoLv0rAy9N+QFbn gosling@campus.tu-berlin.de
+  - comment: etwas @ AFuTUB
+    key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHL0Zf+TJUYX5F/opZjWn3HZ5V6sYa9RRgM0NuaZ/hxO Etwas
