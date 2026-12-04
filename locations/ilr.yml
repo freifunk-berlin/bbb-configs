@@ -11,17 +11,13 @@ hosts:
   - hostname: ilr-core
     role: corerouter
     model: "ubnt_usw-flex"
-    # We use Ubiquiti 802.11af-to-passive converters on all ports.
-    # They negotiate more power than they actually draw,
-    # so we need to increase poemgr's power budget.
-    # Without this increase, devices will be not powered up randomly.
     poemgr_power_budget: 24
     # custom switch config script. Should be applied with a mechanism, that
     # includes files into root files system later on.
     host__rclocal__to_merge:
       - |
-        # untag DHCP port 5 for convenient maintenance'
-        uci set network.vlan_40.ports='lan1:t lan2:t lan3:t lan4:t lan5:u'
+        # untag DHCP port 5 for convenient maintenance, port 3 for opentraffic node'
+        uci set network.vlan_40.ports='lan1:t lan2:t lan3:u lan4:t lan5:u'
         uci commit network; reload_config
 
 
@@ -36,9 +32,9 @@ snmp_devices:
 
   - hostname: ilr-switch
     address: 10.31.214.28
-    snmp_profile: swos
+    snmp_profile: swos_lite
 
-  - hostname: ilr-hft
+  - hostname: ilr-ost
     address: 10.31.214.29
     snmp_profile: airos_6
 
@@ -68,7 +64,7 @@ networks:
 
   - vid: 12
     role: mesh
-    name: mesh_hft
+    name: mesh_o
     ptp: true
     prefix: 10.31.214.18/32
     ipv6_subprefix: -12
@@ -80,6 +76,7 @@ networks:
     assignments:
       ilr-core: 1
       ilr-hyp: 5
+      its_node216: 10
     # WARNING: Custom port config {1t,2t,3t,4t,5u}
 
   - vid: 435
@@ -90,12 +87,15 @@ networks:
     ntp: 1
     ipv6_subprefix: 1
     assignments:
-      ilr-core: 1
-      ilr-teufb: 2
-      ilr-perleb: 3
-      ilr-switch: 4
-      ilr-hft: 5
+      ilr-core: 1     # 10.31.214.25
+      ilr-teufb: 2    # 10.31.214.26
+      ilr-perleb: 3   # 10.31.214.27
+      ilr-switch: 4   # 10.31.214.28
+      ilr-hft: 5      # 10.31.214.28
+
 
 location__ssh_keys__to_merge:
   - comment: kian FFAG
     key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE463xXlTla0ewJIte7HtYgNfIuAFIoLv0rAy9N+QFbn gosling@campus.tu-berlin.de
+  - comment: etwas @ AFuTUB
+    key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHL0Zf+TJUYX5F/opZjWn3HZ5V6sYa9RRgM0NuaZ/hxO Etwas
