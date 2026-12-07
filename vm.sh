@@ -5,8 +5,8 @@
 
 # TODO: check for podman version
 
-function usage(){
-  cat 1>&2 << "EOF"
+function usage() {
+	cat 1>&2 <<"EOF"
 
 Usage: ./vm.sh <location> [<imagedir>]
 
@@ -56,7 +56,7 @@ To shut the VM down, kill it from the outside as Firecracker doesn't support `po
 Be careful -- all changes are lost when the VM is stopped.
 
 EOF
-  exit 1
+	exit 1
 }
 
 [ -n "$1" ] || usage
@@ -77,26 +77,27 @@ mkdir -p "$vmdir"
 wget -nv -O "$vmdir/extract-vmlinux.sh" https://raw.githubusercontent.com/torvalds/linux/master/scripts/extract-vmlinux
 chmod +x "$vmdir/extract-vmlinux.sh"
 
-"$vmdir"/extract-vmlinux.sh "$imgdir"/openwrt-*-generic-kernel.bin > "$vmdir/vmlinux"
+"$vmdir"/extract-vmlinux.sh "$imgdir"/openwrt-*-generic-kernel.bin >"$vmdir/vmlinux"
 
-gunzip -c "$imgdir"/openwrt-*-generic-ext4-rootfs.img.gz > "$vmdir/rootfs.img"
+gunzip -c "$imgdir"/openwrt-*-generic-ext4-rootfs.img.gz >"$vmdir/rootfs.img"
 
 # calculate mgmt IP addresses of container and VM
 
 netmask() {
-  local mask=$((0xffffffff << (32 - $1))); shift
-  local ip
-  for _ in 1 2 3 4; do
-    ip=$((mask & 0xff))${ip:+.}$ip
-    mask=$((mask >> 8))
-  done
-  echo "$ip"
+	local mask=$((0xffffffff << (32 - $1)))
+	shift
+	local ip
+	for _ in 1 2 3 4; do
+		ip=$((mask & 0xff))${ip:+.}$ip
+		mask=$((mask >> 8))
+	done
+	echo "$ip"
 }
 
 nth_ip() {
-  IFS=". /" read -r i1 i2 i3 i4 mask <<< "$1"
-  IFS=" ." read -r m1 m2 m3 m4 <<< "$(netmask "$mask")"
-  printf "%d.%d.%d.%d\n" "$((i1 & m1))" "$((i2 & m2))" "$((i3 & m3))" "$(($2 + (i4 & m4)))"
+	IFS=". /" read -r i1 i2 i3 i4 mask <<<"$1"
+	IFS=" ." read -r m1 m2 m3 m4 <<<"$(netmask "$mask")"
+	printf "%d.%d.%d.%d\n" "$((i1 & m1))" "$((i2 & m2))" "$((i3 & m3))" "$(($2 + (i4 & m4)))"
 }
 
 mgmtnet="$(cat "locations/$location.yml" | yq -r '.networks[] | select(.role == "mgmt") | .prefix')"
@@ -106,7 +107,7 @@ vmip="$(nth_ip "$mgmtnet" "$vmipn")"
 cnip="$(nth_ip "$mgmtnet" "$(("$maxipn" + 1))")"
 
 # firecracker definition of our openwrt VM
-cat << EOF > "$vmdir/vmconfig.json"
+cat <<EOF >"$vmdir/vmconfig.json"
 {
   "machine-config": {
     "vcpu_count": 2,
@@ -141,7 +142,7 @@ cat << EOF > "$vmdir/vmconfig.json"
 EOF
 
 # entrypoint script of the surrounding podman container
-cat << 'EOF' > "$vmdir/entrypoint.sh"
+cat <<'EOF' >"$vmdir/entrypoint.sh"
 #!/bin/sh
 
 tap=$(ip -j tuntap list | jq -r '.[0].ifname')
@@ -159,7 +160,7 @@ ip link set up wan
 ip route del $(ip r | grep 'default')
 ip r | grep 'dev '$tap | while read -r line ; do ip route del $line ; done
 EOF
-cat << EOF >> "$vmdir/entrypoint.sh"
+cat <<EOF >>"$vmdir/entrypoint.sh"
 
 ip link add link vmeth0 name vmeth0.42 type vlan id 42
 ip link set up vmeth0.42
@@ -180,7 +181,7 @@ done
 EOF
 chmod +x "$vmdir/entrypoint.sh"
 
-podman build -t localhost/bbb-configs -f - << EOF
+podman build -t localhost/bbb-configs -f - <<EOF
 FROM alpine:edge
 
 RUN echo https://dl-cdn.alpinelinux.org/alpine/edge/testing >> /etc/apk/repositories
@@ -189,12 +190,12 @@ RUN apk add bash openssh-client git jq vim mtr curl wget tcpdump iproute2 bridge
 EOF
 
 podman run -it --rm --name="$location" \
-  -v "$vmdir:/vmdir:Z" \
-  --user=root --userns=keep-id --security-opt="label=disable" \
-  --device=/dev/kvm --device=/dev/net/tun --cap-add=NET_ADMIN --cap-add=NET_RAW \
-  --network=pasta \
-  -p 127.0.0.1:8022:8022/tcp -p 127.0.0.1:8053:8053/udp \
-  -p 127.0.0.1:8080:8080/tcp -p 127.0.0.1:8443:8443/tcp \
-  localhost/bbb-configs /vmdir/entrypoint.sh
+	-v "$vmdir:/vmdir:Z" \
+	--user=root --userns=keep-id --security-opt="label=disable" \
+	--device=/dev/kvm --device=/dev/net/tun --cap-add=NET_ADMIN --cap-add=NET_RAW \
+	--network=pasta \
+	-p 127.0.0.1:8022:8022/tcp -p 127.0.0.1:8053:8053/udp \
+	-p 127.0.0.1:8080:8080/tcp -p 127.0.0.1:8443:8443/tcp \
+	localhost/bbb-configs /vmdir/entrypoint.sh
 
 echo "Done."
