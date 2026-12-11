@@ -35,6 +35,10 @@ snmp_devices:
     address: 10.31.104.135
     snmp_profile: af60
 
+  - hostname: simeon-ost-60g
+    address: 10.31.104.136
+    snmp_profile: af60
+
 airos_dfs_reset:
   - name: "simeon-nord"
     target: "10.31.104.132"
@@ -75,6 +79,13 @@ networks:
     ipv6_subprefix: -14
     mesh_metric: 128
 
+  - vid: 15
+    role: mesh
+    name: mesh_ost_60g
+    prefix: 10.31.51.141/32
+    ipv6_subprefix: -15
+    mesh_metric: 128
+
   - vid: 40
     role: dhcp
     prefix: 10.31.104.0/25
@@ -97,3 +108,4 @@ networks:
       simeon-l105: 5
       simeon-rhxb: 6
       simeon-nord-60g: 7
+      simeon-ost-60g: 8
