@@ -52,7 +52,7 @@ This section describes every OpenWrt-device.
 ```yml
 hosts:
   - hostname: magda-core               # the name of the device. The location-part of the name must match `location:` defined above
-    role: corerouter                   # devices role. Could either be 'corerouter', 'ap' or 'gateway'
+    role: corerouter                   # devices role. Could either be 'corerouter', 'ap', 'switch' or 'gateway'
     model: "avm_fritzbox-7530"         # model name like written in the corresponding file name in group_vars/
     wireless_profile: freifunk_default # activates wifi with freifunk-default-settings on this device. By default only APs have activated wifi.
 ```
@@ -103,7 +103,7 @@ You can enable flow offloading to drastictly improve performance for mediatek ch
     flow_offload: hw
 ```
 
-**WARNING:** Due to [kernel limitations](https://www.kernel.org/doc/html/v5.15/networking/nf_flowtable.html#limitations) you might encounter problems with wifi roaming or when changing wifi bands. [Hardware offload](https://openwrt.org/docs/guide-user/perf_and_log/flow_offloading) bypasses QoS traffic controls (like [bandwith-limits](#bandwith-limits)) at high priority making former ineffective.
+**WARNING:** Due to [kernel limitations](https://www.kernel.org/doc/html/v5.15/networking/nf_flowtable.html#limitations) you might encounter problems with wifi roaming or when changing wifi bands. [Hardware offload](https://openwrt.org/docs/guide-user/perf_and_log/flow_offloading) bypasses QoS traffic controls (like [bandwidth-limits](#bandwidth-limits)) at high priority making former ineffective.
 
 ### monitoring
 
@@ -433,9 +433,9 @@ See [wireless profiles](#wireless-profiles) for more details.
       podtwo-core: 1
 ```
 
-### bandwith limits
+### bandwidth limits
 
-An optional configuration parameter can be added to any non-tunnel interface to limit the bandwitdh available on that interface.  When either `ingress` or `egress` are included in any interface definition, qos-scripts will be installed.  The values for `ingress` and `egress` are in MBit/s.
+An optional configuration parameter can be added to any non-tunnel interface to limit the bandwidth available on that interface.  When either `ingress` or `egress` are included in any interface definition, qos-scripts will be installed.  The values for `ingress` and `egress` are in MBit/s.
 
 ```yml
   - vid: 50
@@ -713,7 +713,7 @@ openwrt_version: XX.YY.ZZ
 openwrt_version: 25.12.4
 ```
 
-in your location file to build a firmware with your specific version. It is currently **not possible** to garanty completly identical builds if too much time (>= one week) lies between to builds, do to automatic package builders. So backup your firmware builds for later uses.
+in your location file to build a firmware with your specific version. It is currently not possible to guarantee completely identical builds if too much time (≥ one week) passes between two builds, due to automatic package builders. So, back up your firmware builds for later use.
 
 ## inventory/
 
