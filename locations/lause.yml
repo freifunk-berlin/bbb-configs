@@ -12,19 +12,22 @@ hosts:
   - hostname: lause-core
     role: corerouter
     model: mikrotik_routerboard-750gr3
-    bird__packages__to_merge:
-      - bird3-babelpatch
-      - bird3c
-
-  - hostname: lause-ap1
-    role: ap
-    model: "zyxel_nwa55axe"
-    wireless_profile: ap_only
 
   - hostname: lause-ap2
     role: ap
-    model: "zyxel_nwa55axe"
+    model: zyxel_nwa55axe
     wireless_profile: ap_only
+
+  - hostname: lause-ap3
+    role: ap
+    model: zyxel_nwa50ax-pro
+    openwrt_version: 25.12.6
+    wireless_profile: ap_only
+
+  - hostname: lause-sw-core
+    role: ap # Switch
+    model: hasivo_f5800w-12s-plus
+    wireless_profile: none
 
   - hostname: lause-sw-1
     role: ap # Switch
@@ -33,14 +36,13 @@ hosts:
 
 snmp_devices:
 
-  - hostname: lause-sw-core
-    address: 10.248.106.242
-    snmp_profile: edgeswitch
+  - hostname: lause-simeon
+    address: 10.248.106.244
+    snmp_profile: af60
 
   - hostname: lause-sw-5
     address: 10.248.106.246
     snmp_profile: swos_lite
-
 
   - hostname: lause-emma
     address: 10.248.106.243
@@ -59,13 +61,22 @@ networks:
     name: mesh_emma
     prefix: 10.248.106.224/32
     ipv6_subprefix: -10
+    mesh_metric: 256
+
+  - vid: 11
+    role: mesh
+    name: mesh_simeon
+    prefix: 10.248.106.225/32
+    ipv6_subprefix: -11
+    mesh_metric: 128
 
   - vid: 20
     role: mesh
     name: mesh_local
-    prefix: 10.248.106.225/32
+    prefix: 10.248.106.226/32
     ipv6_subprefix: -20
 
+  # TODO: switch to /23 prefix for up to 509 dhcp clients
   - vid: 40
     name: dhcp
     role: dhcp
@@ -76,6 +87,8 @@ networks:
     assignments:
       lause-core: 1
 
+  # TODO: switch to vid 444 to isolate from simeon
+  # TODO: switch to /26 prefix for up to 62 mgmt assignments
   - vid: 42
     name: mgmt
     role: mgmt
@@ -87,7 +100,8 @@ networks:
       lause-core: 1
       lause-sw-core: 2
       lause-emma: 3
-      lause-ap1: 4
+      lause-simeon: 4
       lause-ap2: 5
-      lause-sw-1: 7
       lause-sw-5: 6
+      lause-sw-1: 7
+      lause-ap3: 8
