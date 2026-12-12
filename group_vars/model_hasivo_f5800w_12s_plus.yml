@@ -1,0 +1,23 @@
+---
+target: realtek/rtl931x
+brand_nice: Hasivo
+model_nice: F5800W-S12+
+openwrt_version: snapshot
+
+model__packages__to_merge:
+  - ethtool-full
+  - ip-bridge
+
+dsa_ports:
+  - lan1
+  - lan2
+  - lan3
+  - lan4
+  - lan5
+  - lan6
+  - lan7
+  - lan8
+  - lan9
+  - lan10
+  - lan11
+  - lan12
