@@ -12,6 +12,7 @@ hosts:
   - hostname: lause-core
     role: corerouter
     model: mikrotik_routerboard-750gr3
+    flow_offload: hw
 
   - hostname: lause-ap2
     role: ap
