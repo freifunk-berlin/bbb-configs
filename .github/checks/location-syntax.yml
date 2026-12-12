@@ -75,7 +75,7 @@ location_scharni__channel_assignments_11a_standard__to_merge: include('channel_a
 location_scharni__channel_assignments_11g_standard__to_merge: include('channel_assignments', required=False)
 
 ---
-host_role: enum('ap', 'corerouter', 'gateway')
+host_role: enum('ap', 'corerouter', 'gateway', 'switch')
 
 hostname: str(matches='^[a-z0-9_-]+$')
 
