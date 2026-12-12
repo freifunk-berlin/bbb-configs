@@ -65,6 +65,8 @@ networks:
     name: mesh_l105
     prefix: 10.31.51.138/32
     ipv6_subprefix: -12
+    ptp: true
+    mesh_metric: 128
 
   - vid: 13
     role: mesh
