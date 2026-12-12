@@ -4,9 +4,6 @@ brand_nice: Hasivo
 model_nice: F5800W-S12+
 openwrt_version: snapshot
 
-model__packages__to_merge:
-  - ethtool-full
-  - ip-bridge
 
 dsa_ports:
   - lan1
