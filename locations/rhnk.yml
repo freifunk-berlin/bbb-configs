@@ -55,6 +55,7 @@ snmp_devices:
     address: 10.31.153.15
     snmp_profile: airos_8
 
+
   - hostname: rhnk-no-5ghz
     address: 10.31.153.20
     snmp_profile: airos_8
@@ -141,8 +142,9 @@ networks:
     prefix: 10.230.3.15/32
     ipv6_subprefix: -15
     ptp: true
-    mesh_metric: 512
-    mesh_metric_lqm: ["default 0.7"] # prefer rhxb link
+    # prefer 60 GHz via RHNK, L105, SIMEON, LAUSE over direct 5 GHz link
+    mesh_metric: 768
+    mesh_metric_lqm: ["default 0.7"]
 
   - vid: 20
     role: mesh
