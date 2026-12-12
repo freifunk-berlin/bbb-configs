@@ -26,14 +26,12 @@ hosts:
     wireless_profile: ap_only
 
   - hostname: lause-sw-core
-    role: ap # Switch
+    role: switch
     model: hasivo_f5800w-12s-plus
-    wireless_profile: none
 
   - hostname: lause-sw-1
-    role: ap # Switch
+    role: switch
     model: hasivo_s1300wp-8xgt-4s-plus
-    wireless_profile: none
 
 snmp_devices:
 
