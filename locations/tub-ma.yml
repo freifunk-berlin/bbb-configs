@@ -1,0 +1,91 @@
+---
+location: tub-ma
+location_nice: "Mathegebäude, Straße des 17 Juni 136, Berlin"
+latitude: 52.514030
+longitude: 13.325413
+contact_nickname: "Ignotus Notus"
+contacts:
+  - "https://config.berlin.freifunk.net/contact/8679/InR1Yi1tYS10ZWVrw7xjaGUi.awrUNQ.xnjiuBCKB12s0mlU-vrt9CVXXqo"
+
+hosts:
+  - hostname: tub-ma-core
+    role: corerouter
+    model: "cudy_ap3000outdoor-v1"
+    wireless_profile: freifunk_default
+
+snmp_devices:
+  - hostname: tub-ma-ilr
+    address: 10.248.158.98
+    snmp_profile: af60
+
+
+# got following prefixes:
+# Router:  10.248.158.0/25
+# --DHCP:  10.248.158.0/26
+# --MESH:  10.248.158.64/27
+# --MGMT:  10.248.158.96/27
+
+ipv6_prefix: "2001:bf7:800:2c00::/56"
+
+networks:
+  # MESH - ilr
+  - vid: 10
+    untagged: true
+    role: mesh
+    name: mesh_ilr
+    prefix: 10.248.158.64/32
+    ipv6_subprefix: -10
+
+  # MESH - 5 GHz 802.11s
+  - vid: 20
+    role: mesh
+    name: mesh_5ghz
+    prefix: 10.248.158.65/32
+    ipv6_subprefix: -20
+    mesh_ap: tub-ma-core
+    mesh_radio: 11a_standard
+    mesh_iface: mesh
+
+  # MESH - 2.4 GHz 802.11s
+  - vid: 21
+    role: mesh
+    name: mesh_2ghz
+    prefix: 10.248.158.66/32
+    ipv6_subprefix: -21
+    # make mesh_metric for 2GHz worse than 5GHz
+    mesh_metric_lqm: ["default 0.8"]
+    mesh_ap: tub-ma-core
+    mesh_radio: 11g_standard
+    mesh_iface: mesh
+
+  # DHCP
+  - vid: 40
+    role: dhcp
+    inbound_filtering: true
+    enforce_client_isolation: true
+    prefix: 10.248.158.0/26
+    ipv6_subprefix: 0
+    assignments:
+      tub-ma-core: 1      # 10.248.158.1
+      tub-ma-reserved: 5  # 10.248.158.5
+
+
+  # MGMT
+  - vid: 415
+    role: mgmt
+    prefix: 10.248.158.96/27
+    gateway: 1
+    dns: 1
+    ipv6_subprefix: 1
+    assignments:
+      tub-ma-core: 1  # 10.248.158.97
+      tub-ma-ilr: 2   # 10.248.158.98
+
+# AP-id, wifi-channel, bandwidth, txpower
+location__channel_assignments_11a_standard__to_merge:
+  tub-ma-core: 36-40
+
+# AP-id, wifi-channel, bandwidth, txpower
+location__channel_assignments_11g_standard__to_merge:
+  tub-ma-core: 13-20
+...
