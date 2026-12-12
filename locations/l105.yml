@@ -63,7 +63,6 @@ mesh_links:
     ipv4: 10.31.127.160/32
     ipv6: 2001:bf7:750:3f01::1/128
     mesh_metric: 128
-    ptp: true
 
   - name: mesh_nord_60
     ifname: eth1.11

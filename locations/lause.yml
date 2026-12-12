@@ -62,13 +62,17 @@ networks:
     name: mesh_emma
     prefix: 10.248.106.224/32
     ipv6_subprefix: -10
+    ptp: true
+    # prefer routing via SIMEON over EMMA
     mesh_metric: 256
+    mesh_metric_lqm: ["default 0.5"]
 
   - vid: 11
     role: mesh
     name: mesh_simeon
     prefix: 10.248.106.225/32
     ipv6_subprefix: -11
+    ptp: true
     mesh_metric: 128
 
   - vid: 20
