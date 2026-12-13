@@ -2,7 +2,7 @@
 
 # Define file directory and endings
 WORK_DIR="tmp"
-FILE_ENDINGS=".itb .bin .gz"
+FILE_ENDINGS=".itb .bin .gz .tar"
 
 # Extract hosts from YAML files
 mapfile -t COREROUTERS < <(yq '.hosts[] | select(.role == "corerouter" or .role == "gateway") | .hostname' locations/*.yml | tr -d '"')
