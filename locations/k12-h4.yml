@@ -128,7 +128,7 @@ location__channel_assignments_11a_standard__to_merge:
 
 location__channel_assignments_11g_standard__to_merge:
   k12-h4-core: 13-20
-  k12-h4-h0s: 13-20
+  k12-h4-h0s: 1-20
   k12-h4-v0s: 5-20
   k12-h4-hirschhof: 1-20
 
