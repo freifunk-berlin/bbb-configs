@@ -4,10 +4,7 @@ location_nice: Delbrückstraße 55, 12051 Berlin
 latitude: 52.465545
 longitude: 13.441531
 altitude: 30
-
-contact_nickname: "booo"
-contacts:
-  - "contact@borgers.it"
+community: berlin
 
 hosts:
   - hostname: delbrueck66
@@ -38,6 +35,26 @@ networks:
     name: mesh_philmel
     prefix: 10.248.89.96/32
     ipv6_subprefix: -10
+
+  # MESH - 5 GHz 802.11s
+  - vid: 20
+    role: mesh
+    name: mesh_5g
+    prefix: 10.248.89.97/32
+    ipv6_subprefix: -20
+    mesh_ap: delbrueck66
+    mesh_radio: 11a_standard
+    mesh_iface: mesh
+
+  # MESH - 2.4 GHz 802.11s
+  - vid: 21
+    role: mesh
+    name: mesh_2g
+    prefix: 10.248.89.98/32
+    ipv6_subprefix: -21
+    mesh_ap: delbrueck66
+    mesh_radio: 11g_standard
+    mesh_iface: mesh
 
   # DHCP
   - vid: 40
