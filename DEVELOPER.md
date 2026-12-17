@@ -222,7 +222,7 @@ networks:
     gateway: 1
     dns: 1                    # used to tell accesspoints the location of dns server at assignment number n
     ntp: 1                    # used to tell accesspoints to use the ntp server of the core router
-    ipv6_subprefix: 1
+    ipv6_subprefix: 2
     assignments:              # assign static(!) addresses from mgmt-network to individual devices/interfaces.
       magda-core: 1           # core router gets 1st address. In result it will be reachable at 10.31.42.1
       magda-switch: 2         # 10.31.42.2 ...
@@ -428,7 +428,7 @@ See [wireless profiles](#wireless-profiles) for more details.
     name: podman
     role: ext
     prefix: 10.248.33.72/29
-    ipv6_subprefix: 2
+    ipv6_subprefix: 3
     assignments:
       podtwo-core: 1
 ```
