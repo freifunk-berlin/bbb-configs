@@ -18,7 +18,8 @@ hosts:
       - |
         uci set network.vlan_22.ports='lan1:t lan2:t lan3:t'
         uci set network.vlan_23.ports='lan1:t lan2:t lan3:t'
-        uci set network.vlan_40.ports='lan1:u lan2:u lan3:u'
+        uci set network.vlan_40.ports='lan1:t lan2:t lan3:u' # lan2: ap
+        uci set network.vlan_41.ports='lan1:u lan2:t lan3:t' # lan1: wlc
         uci set network.vlan_42.ports='lan1:t lan2:t lan3:t'
         uci set network.vlan_50.ports='wan:u'
         uci commit network; reload_config
@@ -30,7 +31,7 @@ hosts:
 
 ipv6_prefix: "2001:bf7:850:3800::/56"
 
-# DHCP      10.248.68.0/24
+# DHCP      10.248.68.0/28
 # MESH      10.248.47.152/30
 # MGMT      10.248.47.156/30
 # TUNNEL    10.248.47.150/31
@@ -81,11 +82,22 @@ networks:
     role: dhcp
     inbound_filtering: true
     enforce_client_isolation: false
-    prefix: 10.248.68.0/24
+    prefix: 10.248.68.0/28
     ipv6_subprefix: 0
     assignments:
       hacrafu-triangoli: 1
-      radarcape: 2
+
+  # DHCP
+  - vid: 41
+    role: dhcp
+    name: ff_nat
+    nat: true
+    inbound_filtering: true
+    enforce_client_isolation: false
+    prefix: 192.168.0.0/24
+    ipv6_subprefix: 1
+    assignments:
+      hacrafu-triangoli: 1
 
   # MGMT
   - vid: 42
@@ -93,7 +105,7 @@ networks:
     prefix: 10.248.47.156/30
     gateway: 1
     dns: 1
-    ipv6_subprefix: 1
+    ipv6_subprefix: 2
     assignments:
       hacrafu-triangoli: 1
       hacrafu-triangoli-ap: 2
