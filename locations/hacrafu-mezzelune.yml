@@ -16,15 +16,15 @@ hosts:
     wireless_profile: disable
     host__rclocal__to_merge:
       - |
-        uci set network.vlan_40.ports='lan1:u lan2:u lan3:u'
+        uci set network.vlan_40.ports='lan1:t lan2:t lan3:u'
+        uci set network.vlan_40.ports='lan1:u lan2:t lan3:t' # lan1: wlc
         uci set network.vlan_42.ports='lan1:t lan2:t lan3:t'
         uci set network.vlan_50.ports='wan:u'
         uci commit network; reload_config
-    openwrt_version: 25.12-SNAPSHOT
 
 ipv6_prefix: "2001:bf7:850:6500::/56"
 
-# DHCP      10.248.156.128/25
+# DHCP      10.248.156.128/25 -> / 28
 # MGMT      10.31.24.63/32
 # TUNNEL    10.248.84.160/31
 
@@ -42,6 +42,18 @@ networks:
       hw: 3 # 131
       sw: 4 # 132
 
+  - vid: 41
+    role: dhcp
+    name: ff_nat
+    inbound_filtering: true
+    enforce_client_isolation: true
+    prefix: 192.168.0.0/24
+    ipv6_subprefix: 1
+    assignments:
+      hacrafu-mezzelune: 1
+      fw: 2 # 130
+      hw: 3 # 131
+      sw: 4 # 132
 
   # MGMT
   - vid: 42
@@ -49,7 +61,7 @@ networks:
     prefix: 10.31.24.63/32
     gateway: 1
     dns: 1
-    ipv6_subprefix: 1
+    ipv6_subprefix: 2
     assignments:
       hacrafu-mezzelune: 1
 
