@@ -642,7 +642,7 @@ switch_ignore_ports: [1, 2, 3, 4]       # omit ports, that exist in software but
 int_port: eth0                          # hardware-device on which swconfig works on
 
 # For DSA use
-dsa_ports:                              # list of ports obtained from boards.json
+dsa_ports:                              # list of ports obtained from board.json
   - lan1
   - lan2
   - wan
@@ -659,7 +659,7 @@ wireless_devices:                       # definitions for the devices radios
     path: ffe0a000.pcie/pcia000:02/a000:02:00.0/a000:03:00.0
     ifname_hint: wlan2
 
-poe_ports:                              # definitions for the devices poe Ports. You can obtain this info from /etc/boards.json
+poe_ports:                              # definitions for the devices poe Ports. You can obtain this info from /etc/board.json
   - name: PoE Power Port0
     gpio_pin: 400
     value: 0
