@@ -4,9 +4,6 @@ brand_nice: Hasivo
 model_nice: S1300WP-8XGT-4S-plus
 openwrt_version: snapshot
 
-model__packages__to_merge:
-  - ethtool-full
-  - ip-bridge
 
 dsa_ports:
   - lan1
