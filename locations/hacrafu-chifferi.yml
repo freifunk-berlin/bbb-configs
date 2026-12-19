@@ -16,14 +16,15 @@ hosts:
     wireless_profile: disable
     host__rclocal__to_merge:
       - |
-        uci set network.vlan_40.ports='lan:u'
+        uci set network.vlan_40.ports='lan:t'
+        uci set network.vlan_41.ports='lan:u'
         uci set network.vlan_42.ports='lan:t'
         uci set network.vlan_50.ports='wan:u'
         uci commit network; reload_config
 
 ipv6_prefix: "2001:bf7:850:6c00::/56"
 
-# DHCP      10.248.146.192/27
+# DHCP      10.248.146.192/27 -> /29
 # MGMT      10.31.168.33/32
 # TUNNEL    10.31.168.34/31
 
@@ -38,13 +39,23 @@ networks:
     assignments:
       hacrafu-chifferi: 1
 
+  - vid: 41
+    role: dhcp
+    name: ff_nat
+    inbound_filtering: true
+    enforce_client_isolation: true
+    prefix: 192.168.0.0/24
+    ipv6_subprefix: 1
+    assignments:
+      hacrafu-chifferi: 1
+
   # MGMT
   - vid: 42
     role: mgmt
     prefix: 10.31.168.33/32
     gateway: 1
     dns: 1
-    ipv6_subprefix: 1
+    ipv6_subprefix: 2
     assignments:
       hacrafu-chifferi: 1
 
