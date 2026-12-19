@@ -49,6 +49,11 @@ hosts:
     role: ap
     model: "tplink_archer-a7-v5"
 
+snmp_devices:
+  - hostname: linie206-stadalbert
+    address: 10.31.149.140
+    snmp_profile: mikrotik_60g
+
 # mesh: 10.31.68.72/29
 # dhcp: 10.31.149.0/25
 # mgmt: 10.31.149.128/27
