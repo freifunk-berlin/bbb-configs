@@ -1,0 +1,11 @@
+---
+role_switch__packages__to_merge:
+  - ethtool-full
+  - ip-bridge
+  - -dnsmasq
+  - -odhcpd-ipv6only
+  - -odhcp6c
+  - -iptables
+  - -ip6tables
+  - -firewall
+  - -firewall4
