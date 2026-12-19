@@ -51,10 +51,13 @@ snmp_devices:
     address: 10.31.153.11
     snmp_profile: af60
 
+  - hostname: rhnk-klunker-60ghz
+    address: 10.31.153.14
+    snmp_profile: mikrotik_60g
+
   - hostname: rhnk-emma
     address: 10.31.153.15
     snmp_profile: airos_8
-
 
   - hostname: rhnk-no-5ghz
     address: 10.31.153.20
