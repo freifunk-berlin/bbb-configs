@@ -20,6 +20,7 @@ hosts:
   - hostname: hweg-core
     role: corerouter
     model: zyxel_nwa50ax
+    flow_offload: hw
     wireless_profile: hweg
 
 snmp_devices:
@@ -57,7 +58,7 @@ networks:
   - vid: 442
     role: mgmt
     prefix: 10.248.97.248/29
-    ipv6_subprefix: -442
+    ipv6_subprefix: 1
     gateway: 1
     dns: 1
     assignments:
