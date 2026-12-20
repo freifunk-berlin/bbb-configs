@@ -24,7 +24,7 @@ hosts:
 
 ipv6_prefix: "2001:bf7:850:6500::/56"
 
-# DHCP      10.248.156.128/25 -> / 28
+# DHCP      10.248.68.48/28
 # MGMT      10.31.24.63/32
 # TUNNEL    10.248.84.160/31
 
@@ -34,7 +34,7 @@ networks:
     role: dhcp
     inbound_filtering: true
     enforce_client_isolation: true
-    prefix: 10.248.156.128/25
+    prefix: 10.248.68.48/28
     ipv6_subprefix: 0
     assignments:
       hacrafu-mezzelune: 1 # 129
