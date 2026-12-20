@@ -24,7 +24,7 @@ hosts:
 
 ipv6_prefix: "2001:bf7:850:6d00::/56"
 
-# DHCP      10.248.151.0/25 -> / 28
+# DHCP      10.248.68.16/28
 # MGMT      10.31.168.36/32
 # TUNNEL    10.31.168.38/31
 
@@ -34,7 +34,7 @@ networks:
     role: dhcp
     inbound_filtering: true
     enforce_client_isolation: true
-    prefix: 10.248.151.0/25
+    prefix: 10.248.68.16/28
     ipv6_subprefix: 0
     assignments:
       hacrafu-rotini: 1
