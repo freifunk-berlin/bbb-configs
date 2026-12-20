@@ -3,6 +3,10 @@
 Check for overlapping IPv4/IPv6 prefixes across all location files and
 ensure all prefixes are inside the allowed Freifunk Berlin ranges.
 
+Also validate that each network's ipv6_subprefix selects a /64 subnet that
+is inside the location's ipv6_prefix. The templates use
+ipsubnet('64', ipv6_subprefix), so for a /56 the valid indices are -256..255.
+
 Networks with nat: true may use non-Freifunk IPv4 (e.g. RFC1918) and are
 exempt from the Freifunk-range check. Overlaps between two nat prefixes are
 ignored across locations (RFC1918 reuse); overlaps within one location or
@@ -14,7 +18,7 @@ reported.
 
 Exit codes:
  0 - OK
- 1 - any issue found (overlap or out-of-range)
+ 1 - any issue found (overlap, out-of-range prefix or invalid ipv6_subprefix)
 """
 
 # pylint: disable=invalid-name,missing-function-docstring,broad-exception-caught
@@ -58,17 +62,20 @@ ALLOWED_IPV6 = [
 def load_prefixes(paths, unreadable):
     # entries: (path, prefix_str, network_or_None, is_nat)
     prefixes = []
+    location_data = {}
     for p in paths:
         try:
             with open(p, encoding="utf-8") as f:
-                doc = yaml.safe_load(f) or {}
+                location = yaml.safe_load(f) or {}
         except Exception as e:
             print(f"Unreadable: {p} could not be loaded: {e}")
             unreadable.append(p)
             continue
 
+        location_data[p] = location
+
         # Collect network prefixes from networks[]
-        for n in doc.get("networks") or []:
+        for n in location.get("networks") or []:
             pr = n.get("prefix")
             if not pr:
                 continue
@@ -82,7 +89,7 @@ def load_prefixes(paths, unreadable):
             prefixes.append((p, pr, net, is_nat))
 
         # Collect top-level ipv6_prefix if present (never nat)
-        ipv6 = doc.get("ipv6_prefix")
+        ipv6 = location.get("ipv6_prefix")
         if ipv6:
             try:
                 net = ipaddress.ip_network(ipv6, strict=False)
@@ -91,7 +98,46 @@ def load_prefixes(paths, unreadable):
             else:
                 prefixes.append((p, ipv6, net, False))
 
-    return prefixes
+    return prefixes, location_data
+
+
+def check_ipv6_subprefixes(location_data, checked) -> bool:
+    """Validate that ipv6_subprefix selects a /64 inside the ipv6_prefix."""
+    found = False
+    for path, location in location_data.items():
+        if path not in checked:
+            continue
+
+        prefix_str = location.get("ipv6_prefix")
+        if not prefix_str:
+            continue
+
+        try:
+            base = ipaddress.ip_network(prefix_str, strict=False)
+        except Exception:
+            # already reported as an unparsable prefix by main()
+            continue
+
+        if base.prefixlen > 64:
+            print(f"OutOfRange: {path}:{prefix_str} is longer than /64")
+            found = True
+            continue
+
+        count = 1 << (64 - base.prefixlen)
+
+        for network in location.get("networks") or []:
+            subprefix = network.get("ipv6_subprefix")
+            if subprefix is None:
+                continue
+            if not -count <= subprefix < count:
+                print(
+                    f"OutOfRange: {path}: VID {network.get('vid')} "
+                    f"({network.get('role')}) ipv6_subprefix {subprefix} "
+                    f"not in -{count}..{count - 1} for {prefix_str}"
+                )
+                found = True
+
+    return found
 
 
 def is_within_allowed(net: ipaddress._BaseNetwork) -> bool:
@@ -136,7 +182,7 @@ def main():
     paths = sorted(set(all_paths) | checked)
 
     unreadable = []
-    prefixes = load_prefixes(paths, unreadable)
+    prefixes, location_data = load_prefixes(paths, unreadable)
 
     issue_found = any(p in checked for p in unreadable)
 
@@ -159,15 +205,25 @@ def main():
             )
             issue_found = True
 
-    # 2) Detect overlaps within each IP family
+    # 2) Validate that ipv6_subprefix selects a /64 inside ipv6_prefix
+    if check_ipv6_subprefixes(location_data, checked):
+        issue_found = True
+
+    # 3) Detect overlaps within each IP family
     if find_overlaps(prefixes, checked):
         issue_found = True
 
     if issue_found:
-        print("One or more issues found (overlaps or out-of-range prefixes)")
+        print(
+            "One or more issues found "
+            "(overlaps, out-of-range prefixes or invalid ipv6_subprefix)"
+        )
         sys.exit(1)
 
-    print("No issues: prefixes are inside allowed ranges and no overlaps detected")
+    print(
+        "No issues: prefixes are inside allowed ranges, "
+        "ipv6_subprefix values are valid and no overlaps detected"
+    )
     sys.exit(0)
 
 
