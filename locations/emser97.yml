@@ -14,9 +14,15 @@ hosts:
     wireless_profile: freifunk_default
     host__rclocal__to_merge:
       - |
-        # Untag DHCP on port 2
-        uci set network.vlan_40.ports='lan1:t lan2:u lan3:t lan4:t'
-        uci commit network; reload_config
+        # Untag DHCP on port 4
+        uci set network.vlan_40.ports='lan1:t lan2:t lan3:t lan4:u wan:t'
+        # Untag downstream router VLAN on port 2 and enable DHCPv6-PD
+        uci set network.vlan_41.ports='lan1:t lan2:u lan3:t lan4:t wan:t'
+        uci set network.loopback.ip6prefix='2001:bf7:820:2010::/60'
+        uci set network.router_wan.ip6assign='60'
+        uci set network.router_wan.ip6hint='10'
+        uci set dhcp.dhcp_router_wan.dhcpv6='server'
+        uci commit network; uci commit dhcp; reload_config
 
 snmp_devices:
   - hostname: emser97-philmel
@@ -42,6 +48,7 @@ airos_dfs_reset:
 
 # ROUTER: 10.230.108.120/29
 # --DHCP: 10.36.160.65/27
+# --DHCP: 10.248.143.128/29
 # --MESH: 10.31.43.227/32
 # --MESH: 10.31.226.47/32
 
@@ -66,6 +73,16 @@ networks:
     ipv6_subprefix: 0
     inbound_filtering: true
     enforce_client_isolation: true
+    assignments:
+      emser97-core: 1
+
+  - vid: 41
+    role: dhcp
+    name: router_wan
+    prefix: 10.248.143.128/29
+    inbound_filtering: false
+    enforce_client_isolation: false
+    no_corerouter_dns_record: true
     assignments:
       emser97-core: 1
 
