@@ -111,6 +111,10 @@ inbound_allow:
     dst: 2001:bf7:820:3402::2/128
   - name: "delbrueck66 allow all"
     dst: "2001:bf7:820:3a00::/56"
+  - name: "e97-wg"
+    dst: 2001:bf7:820:2010::/64
+    proto: udp
+    dst_port: 50002
 #  - name: Rule Description (mandatory)
 #    dst: Destination IP (mandatory)
 #    src: Source IP
