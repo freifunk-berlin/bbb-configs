@@ -20,12 +20,58 @@ hosts:
     model: "x86-64"
     image_search_pattern: "*-ext4-combined.img*"
     host__packages__to_merge:
-      - kmod-mlx5-core
+      - kmod-mlx5-core kmod-rt2800-usb rt2800-usb-firmware wpad-mesh-mbedtls iw-full wireless-regdb usbutils
     host__rclocal__to_merge:
-      # There's a decades-old TX offload bug in intel gigabit controllers
-      # which regularly hangs the card. It gets reset automatically,
-      # but still results in regular ~15s downtimes. Disable offloads.
-      - ethtool -K eth2 tx off rx off
+      - |
+        # There's a decades-old TX offload bug in intel gigabit controllers
+        # which regularly hangs the card. It gets reset automatically,
+        # but still results in regular ~15s downtimes. Disable offloads.
+        ethtool -K eth2 tx off rx off
+        # special config setting for the usb WiFi stick
+        uci -q get system.@system[0].bbb_config_first_boot > /dev/null
+        if [ "1" -eq $? ]; then
+          # change mgmt to a bridge
+          uci add network device
+          uci set network.@device[-1].name=br-mgmt
+          uci set network.@device[-1].type=bridge
+          uci add_list network.@device[-1].ports=eth0.42
+          # change the mgmt interface to use device br-mgmt
+          uci set network.mgmt.device=br-mgmt
+          uci commit network
+          # set up wireless
+          touch /etc/config/wireless
+          uci set wireless.radio0=wifi-device
+          uci set wireless.radio0.type=mac802.11
+          uci set wireless.radio0.path=pci0000:00/0000:00:14.0/usb1/1-8/1-8:1.0
+          uci set wireless.radio0.band=2g
+          uci set wireless.radio0.channel=1
+          uci set wireless.radio0.htmode=HT20
+          uci set wireless.default_radio0=wifi-iface
+          uci set wireless.default_radio0.device=radio0
+          uci set wireless.default_radio0.network=mgmt
+          uci set wireless.default_radio0.mode=ap
+          uci set wireless.default_radio0.ssid=berlin.freifunk.net
+          uci set wireless.default_radio0.encryption=none
+          uci set wireless.default_radio0.ifname=wlan2-ff
+          uci commit wireless
+          wifi
+          # set up dhcp on the mgmt interface
+          uci set dhcp.mgmt.ignore=0
+          uci set dhcp.mgmt.leasetime=5m
+          uci set dhcp.mgmt.start=10
+          uci set dhcp.mgmt.limit=20
+          uci set dhcp.mgmt.dhcpv6=disabled
+          uci set dhcp.mgmt.dhcpv4=server
+          uci set dhcp.mgmt.force=1
+          uci add_list dhcp.mgmt.dhcp_option=121,0.0.0.0/0,10.248.109.129,10.31.0.0/16,10.248.109.129,10.36.0.0/16,10.248.109.129,10.230.0.0/16,10.248.109.129,10.248.0.0/14,10.248.109.129,10.30.96.0/19,10.248.109.129
+          uci commit dhcp
+          /etc/init.d/dnsmasq restart
+          # Prevent this from running again by setting a config option
+          uci set system.@system[0].bbb_config_first_boot=1
+          uci commit system
+          # reload the config to accept these changes
+          reload_config
+        fi
 
 snmp_devices:
   - hostname: strom-poe
