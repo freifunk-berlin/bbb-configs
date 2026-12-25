@@ -1,0 +1,27 @@
+---
+name: Check management VLAN IDs
+
+on: [push, pull_request]
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check-mgmt-vids:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Run 4xx VID uniqueness check
+        run: |
+          git fetch origin main
+          mapfile -t location_files < <(git diff --name-only --diff-filter=d origin/main | grep -E '^locations/.*\.yml$' || true)
+          if [ ${#location_files[@]} -eq 0 ]; then
+            echo "No location files changed, running against all locations"
+            python3 ./.github/checks/check-mgmt-vids.py
+          else
+            python3 ./.github/checks/check-mgmt-vids.py "${location_files[@]}"
+          fi
