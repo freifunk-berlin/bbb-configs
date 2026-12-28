@@ -632,6 +632,25 @@ The channels 52 to 144 are shared with weather and military radars (DFS). When a
 
 At least one channel without a check is required. With 160 MHz there is none, so `channels` can't be used. In Germany only 25 mW are allowed on the channels from 149. The list is only used by access points, not by a mesh or an uplink via wireless.
 
+#### return to the DFS channel
+
+hostapd doesn't return to the configured channel after the NOP. To do that in the night, set for the location or for single hosts:
+
+```yml
+dfs_return: true           # default: false
+dfs_return_hours: "3-4"    # optional, 03:00 to 04:59 (default)
+dfs_return_max_kbits: 200  # optional, traffic of all wifi interfaces in kbit/s (default)
+dfs_return_wait: 30        # optional, minutes to wait after the NOP (default)
+```
+
+The return needs a CAC, so the radio is off for about a minute (up to 10 minutes on the channels 120 to 128), and the clients have to use another radio or access point in that time. Use different hours for access points which cover the same area. `/usr/sbin/dfs-return` only restarts the radio when
+
+- the kernel allows all channels of the block again since `dfs_return_wait` minutes
+- there was little traffic for 15 minutes. A device which plays music all night delays the return.
+- the last return was in another night. If the radio had to leave the channel again within a week, the wait doubles, up to 16 days.
+
+It writes to the log what it waits for and what it did. `dfs-return -n` only shows what it would do. The state is kept in RAM, after a reboot the radio starts on the configured channel anyway.
+
 ## groups_vars/
 
 ### all/

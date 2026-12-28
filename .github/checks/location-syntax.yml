@@ -38,6 +38,12 @@ log_usb: bool(required=False)
 log_usb_size: int(min=1, required=False)
 log_usb_device: str(required=False)
 
+# return to the configured DFS channel after a radar
+dfs_return: bool(required=False)
+dfs_return_hours: str(matches='^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-3])$', required=False)
+dfs_return_max_kbits: int(min=1, required=False)
+dfs_return_wait: int(min=0, required=False)
+
 # --- hosts and devices -----------------------------------------------------
 hosts: list(include('host'), min=1)
 snmp_devices: list(include('snmp_device'), required=False)
@@ -104,6 +110,10 @@ host:
   log_usb: bool(required=False)
   log_usb_size: int(min=1, required=False)
   log_usb_device: str(required=False)
+  dfs_return: bool(required=False)
+  dfs_return_hours: str(matches='^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-3])$', required=False)
+  dfs_return_max_kbits: int(min=1, required=False)
+  dfs_return_wait: int(min=0, required=False)
   low_flash: bool(required=False)
   low_mem: bool(required=False)
   poe_on: list(int(min=0), required=False)
