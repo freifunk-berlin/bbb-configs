@@ -123,7 +123,9 @@ networks:
       otto-core: 1
 
 # After a radar on channel 100 use channel 36, which needs no radar check, so
-# that the clients stay connected.
+# that the clients stay connected. Return to channel 100 in the night.
+dfs_return: true
+
 location__wireless_profiles__to_merge:
   - name: otto
     devices:
