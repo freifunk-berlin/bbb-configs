@@ -588,6 +588,7 @@ location__wireless_profiles__to_merge:
         disabled: false # Enable radio (default)
         legacy_rates: false # Disable lower bandwidth rates (default)
         country: 'DE' # Set German country code for radio compliance (default)
+        channels: [36, 100] # Channels to use after a radar, see below (default: any)
 
     ifaces:
       - mode: ap
@@ -614,6 +615,22 @@ location__wireless_profiles__to_merge:
         ifname_hint: prdhcp
         ieee80211r: true # fast roaming between the radios and APs with this SSID
 ```
+
+A radio without an entry in `devices` uses the defaults.
+
+#### channels after a radar
+
+The channels 52 to 144 are shared with weather and military radars (DFS). When a radio finds a radar on its channel, it has to leave it for at least 30 minutes (non-occupancy period, NOP). hostapd then moves to a random channel. If that is a DFS channel as well, all clients are disconnected for at least a minute, because the radio has to check it for radars first (channel availability check, CAC).
+
+`channels` limits the choice. With `channels: [36, 100]` a radio on channel 100 moves to channel 36, which needs no check, and the clients follow without losing the connection. hostapd only looks at the first channel of each block with the width of the radio, so only these can be in the list:
+
+| width  | channels without a check | channels with a check                  |
+| ------ | ------------------------ | -------------------------------------- |
+| 20 MHz | 36 to 48, 149 to 165     | 52 to 64, 100 to 144                   |
+| 40 MHz | 36, 44, 149, 157         | 52, 60, 100, 108, 116, 124, 132        |
+| 80 MHz | 36, 149                  | 52, 100, 116, 132                      |
+
+At least one channel without a check is required. With 160 MHz there is none, so `channels` can't be used. In Germany only 25 mW are allowed on the channels from 149. The list is only used by access points, not by a mesh or an uplink via wireless.
 
 ## groups_vars/
 
