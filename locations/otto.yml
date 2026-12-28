@@ -122,8 +122,13 @@ networks:
     assignments:
       otto-core: 1
 
+# After a radar on channel 100 use channel 36, which needs no radar check, so
+# that the clients stay connected.
 location__wireless_profiles__to_merge:
   - name: otto
+    devices:
+      - radio: 11a_standard
+        channels: [36, 100]
     ifaces:
       - mode: ap
         ssid: berlin.freifunk.net
