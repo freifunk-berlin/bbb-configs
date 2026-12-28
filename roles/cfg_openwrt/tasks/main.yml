@@ -376,6 +376,15 @@
     - always
     - config
 
+- name: Include the return to the configured DFS channel
+  include_tasks:
+    file: dfs_return.yml
+    apply:
+      tags: always
+  tags:
+    - always
+    - config
+
 - name: Generate Imagebuilder command
   set_fact:
     make_command: >
