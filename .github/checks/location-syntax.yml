@@ -248,6 +248,7 @@ wireless_profile:
 # options of the radios, a radio without an entry uses the defaults
 wireless_radio:
   radio: any(list(include('radio')), include('radio'))
+  channels: list(int(min=36, max=177), min=1, required=False)
   country: str(matches='^[A-Z]{2}$', required=False)
   legacy_rates: bool(required=False)
   beacon_int: int(min=15, max=65535, required=False)
