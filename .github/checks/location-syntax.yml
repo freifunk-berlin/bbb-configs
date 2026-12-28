@@ -242,7 +242,16 @@ gateway_mgmt:
 
 wireless_profile:
   name: str()
+  devices: list(include('wireless_radio'), required=False)
   ifaces: list(include('wireless_iface'))
+
+# options of the radios, a radio without an entry uses the defaults
+wireless_radio:
+  radio: any(list(include('radio')), include('radio'))
+  country: str(matches='^[A-Z]{2}$', required=False)
+  legacy_rates: bool(required=False)
+  beacon_int: int(min=15, max=65535, required=False)
+  disabled: bool(required=False)
 
 wireless_iface:
   mode: enum('ap', 'mesh')
