@@ -1,0 +1,36 @@
+---
+# the configs directory is kept between runs, so clean up if it is disabled
+- name: Create directories for the return to the configured DFS channel
+  file:
+    state: directory
+    path: "{{ configs_dir }}/{{ item }}"
+    mode: "755"
+  loop:
+    - usr/sbin
+    - etc/crontabs
+  when: dfs_return | default(false) | bool
+
+- name: Add DFS return script
+  copy:
+    src: "{{ role_path }}/files/dfs-return"
+    dest: "{{ configs_dir }}/usr/sbin/dfs-return"
+    mode: "755"
+  when: dfs_return | default(false) | bool
+
+- name: Remove DFS return script
+  file:
+    path: "{{ configs_dir }}/usr/sbin/dfs-return"
+    state: absent
+  when: not dfs_return | default(false) | bool
+
+# other tasks write the crontab as well
+- name: Add or remove DFS return cron job
+  lineinfile:
+    path: "{{ configs_dir }}/etc/crontabs/root"
+    regexp: '/usr/sbin/dfs-return'
+    line: "{{ cron_line if dfs_return | default(false) | bool else omit }}"
+    state: "{{ 'present' if dfs_return | default(false) | bool else 'absent' }}"
+    create: "{{ dfs_return | default(false) | bool }}"
+    mode: "{{ '600' if dfs_return | default(false) | bool else omit }}"
+  vars:
+    cron_line: "*/5 {{ dfs_return_hours }} * * * /usr/sbin/dfs-return {{ dfs_return_max_kbits }} {{ dfs_return_wait }}"

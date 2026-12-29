@@ -14,7 +14,7 @@ network_ifname_map =
 {% for wd in wireless_devices | default([]) %}
   {% set wd_ifaces = profile['ifaces'] | default([]) | selectattr('radio', 'contains', wd['name']) %}
   {% if 'devices' in profile %}
-    {% set wd_config = profile['devices'] | default([]) | selectattr('radio', 'contains', wd['name']) | first %}
+    {% set wd_config = profile['devices'] | default([]) | selectattr('radio', 'contains', wd['name']) | first | default({}) %}
   {% else %}
     {% set wd_config = {} %}
   {% endif %}

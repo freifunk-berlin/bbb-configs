@@ -64,6 +64,14 @@ mesh_metric_tunnel_in: 3072
 mesh_metric_adhoc_11a_standard: 2048
 mesh_metric_adhoc_11g_standard: 2560
 
+# Return to the configured DFS channel after a radar (dfs_return: true). The
+# radio is off for at least a minute then, so only do it in these hours (hour
+# field of cron, 3-4 is 03:00 to 04:59), with less wifi traffic than this in
+# kbit/s and this many minutes after the kernel allows the channel again.
+dfs_return_hours: "3-4"
+dfs_return_max_kbits: 200
+dfs_return_wait: 30
+
 # Allow enabling flow offloading
 # https://openwrt.org/docs/guide-user/perf_and_log/flow_offloading
 # Possible values: none, sw, hw
