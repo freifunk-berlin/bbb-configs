@@ -7,7 +7,7 @@
   {% set wd_id = 'radio' + loop.index0|string %}
   {% set wd_ifaces = profile['ifaces'] | default([]) | selectattr('radio', 'contains', wd['name']) %}
   {% if 'devices' in profile %}
-    {% set wd_config = profile['devices'] | default([]) | selectattr('radio', 'contains', wd['name']) | first %}
+    {% set wd_config = profile['devices'] | default([]) | selectattr('radio', 'contains', wd['name']) | first | default({}) %}
   {% else %}
     {% set wd_config = {} %}
   {% endif %}
@@ -49,6 +49,10 @@ config wifi-device '{{ wd_id }}'
   {% set has_wireless_uplink = networks | selectattr('role', 'equalto', 'wireless_uplink') | selectattr('radio', 'equalto', wd['name']) | list | length > 0 %}
   {% if not (role == 'corerouter' and has_wireless_uplink) %}
 	option channel '{{ channel }}'
+    {# hostapd only moves to these channels after a radar #}
+    {% for allowed_channel in wd_config['channels'] | default([]) %}
+	list channels '{{ allowed_channel }}'
+    {% endfor %}
   {% endif %}
   {% if txpower %}
 	option txpower '{{ txpower }}'

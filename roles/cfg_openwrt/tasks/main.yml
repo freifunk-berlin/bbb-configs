@@ -6,6 +6,42 @@
       tags: always
   tags: always
 
+# After a radar hostapd only looks at the first channel of a block with the
+# width of the radio (dfs_is_chan_allowed() in src/ap/dfs.c), it ignores all
+# other channels of the list. If all of them have a radar it reduces the width
+# and can fail to start again, so require one which can't have a radar. With
+# 160 MHz there is none.
+- name: Check the channels allowed after a radar
+  assert:
+    that:
+      - item.band | default('5g') == '5g' and channel | int >= 36
+      - width in block_channels
+      - device.channels | difference(block_channels[width]) | length == 0
+      - device.channels | intersect(radar_free_channels) | length > 0
+    fail_msg: >-
+      {{ item.name }} uses channel {{ channel }} with {{ width }} MHz, but its wireless profile allows
+      the channels {{ device.channels | join(', ') }}. Only 5 GHz radios with 20, 40 or 80 MHz can have
+      a list. Possible are {{ block_channels[width] | default([]) | join(', ') or 'none' }}, and at least one
+      of them has to be below 52 or above 144, see DEVELOPER.md.
+    quiet: true
+  when: device.channels is defined
+  loop: "{{ wireless_devices | default([]) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    profile: "{{ wireless_profiles | selectattr('name', 'equalto', wireless_profile) | first }}"
+    device: "{{ profile.devices | default([]) | selectattr('radio', 'contains', item.name) | first | default({}) }}"
+    assignments: "{{ lookup('vars', 'channel_assignments_' ~ item.name) }}"
+    assignment: "{{ assignments[inventory_hostname] | default(assignments.default) }}"
+    channel: "{{ assignment.split('-')[0] }}"
+    width: "{{ assignment.split('-')[1] }}"
+    radar_free_channels: [36, 40, 44, 48, 149, 153, 157, 161, 165]
+    block_channels:
+      "20": "{{ range(36, 65, 4) | list + range(100, 145, 4) | list + range(149, 166, 4) | list }}"
+      "40": [36, 44, 52, 60, 100, 108, 116, 124, 132, 149, 157]
+      "80": [36, 52, 100, 116, 132, 149]
+  tags: always
+
 - name: Include tasks for conditional packages
   include_tasks:
     file: conditional_packages.yml
@@ -205,6 +241,15 @@
     dest: "{{ configs_dir }}/etc/hotplug.d/mount/10-log"
     mode: "644"
   when: log_usb | default(false) | bool
+  tags:
+    - always
+    - config
+
+- name: Include the return to the configured DFS channel
+  include_tasks:
+    file: dfs_return.yml
+    apply:
+      tags: always
   tags:
     - always
     - config

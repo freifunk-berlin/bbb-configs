@@ -1,0 +1,275 @@
+#!/usr/bin/env ucode
+//
+// Returns a radio to its configured DFS channel after a radar has moved it
+// away. hostapd stays on the other channel until the radio is restarted.
+//
+// The return needs a new channel availability check. Drivers without a
+// background CAC (all but some MediaTek chips) can't use the radio for that
+// time, so it interrupts the radio for at least a minute. Cron therefore calls
+// this script every 5 minutes during the quiet hours only, and it waits until
+// there is little traffic. It does nothing on the configured channel.
+//
+// usage: dfs-return [-n] [max_kbits] [wait_minutes]
+//   -n            only print what would be done and why
+//   max_kbits     traffic of all wifi interfaces up to which they count as idle
+//   wait_minutes  delay after the non-occupancy period
+
+'use strict';
+
+import * as fs from 'fs';
+import * as nl80211 from 'nl80211';
+import { connect } from 'ubus';
+
+// in RAM, a reboot starts on the configured channel anyway
+const STATE_FILE = '/tmp/dfs-return.json';
+// NL80211_DFS_UNAVAILABLE, a radar was found less than 30 minutes ago
+const DFS_UNAVAILABLE = 1;
+// idle intervals in a row before the radio is restarted
+const IDLE_RUNS = 3;
+// a return which doesn't last this long doubles the wait before the next one
+const RELAPSE_DAYS = 7;
+const MAX_WAIT_DAYS = 16;
+const DAY = 24 * 60 * 60;
+
+let dry_run = false;
+let numbers = [];
+
+for (let arg in ARGV) {
+	if (arg == '-n')
+		dry_run = true;
+	else if (match(arg, /^[0-9]+$/))
+		push(numbers, int(arg));
+	else {
+		warn('usage: dfs-return [-n] [max_kbits] [wait_minutes]\n');
+		exit(1);
+	}
+}
+
+const max_kbits = numbers[0] ?? 200;
+const min_wait_ms = (numbers[1] ?? 30) * 60 * 1000;
+
+const ubus = connect();
+
+// the clock of the router can jump, the time since the boot can't
+function uptime() {
+	return clock(true)[0];
+}
+
+function log(radio, msg) {
+	if (dry_run)
+		print(`${radio}: ${msg}\n`);
+	else
+		system([ 'logger', '-t', 'dfs-return', `${radio}: ${msg}` ]);
+}
+
+function load_state() {
+	let state;
+	try {
+		state = json(fs.readfile(STATE_FILE));
+	} catch (e) {
+	}
+	return type(state) == 'object' ? state : {};
+}
+
+function save_state(state) {
+	if (!dry_run)
+		fs.writefile(STATE_FILE, sprintf('%J', state));
+}
+
+// frequencies of the 20 MHz channels the configured channel and width cover
+function configured_freqs(config) {
+	let chan = int(config.channel);
+	let width = +(match(config.htmode ?? '', /[0-9]+$/)?.[0] ?? 20);
+
+	if (config.band != '5g' || !(chan >= 36) || !(width in [ 20, 40, 80, 160 ]))
+		return [];
+
+	let base = chan < 149 ? 36 : 149;
+	let count = width / 20;
+	let first = chan - (chan - base) % (4 * count);
+	let freqs = [];
+	for (let i = 0; i < count; i++)
+		push(freqs, 5000 + 5 * (first + 4 * i));
+
+	return freqs;
+}
+
+function radio_channels(ifname) {
+	let channels = {};
+	let reply = nl80211.request(nl80211.const.NL80211_CMD_GET_WIPHY,
+		nl80211.const.NLM_F_DUMP, { dev: ifname, split_wiphy_dump: true });
+
+	// the reply has gaps for other radios, bands and channels
+	for (let wiphy in reply)
+		for (let band in wiphy?.wiphy_bands ?? [])
+			for (let chan in band?.freqs ?? [])
+				if (chan)
+					channels[chan.freq] = chan;
+
+	return channels;
+}
+
+// Traffic of all radios: the clients move to the other radio during the CAC,
+// so that one has to be idle as well.
+function wifi_bytes(radios) {
+	let sum = 0;
+	for (let name, radio in radios)
+		for (let iface in radio.interfaces)
+			for (let dir in [ 'rx', 'tx' ])
+				sum += int(trim(fs.readfile(
+					`/sys/class/net/${iface.ifname}/statistics/${dir}_bytes`) || '0'));
+	return sum;
+}
+
+function hostapd_status(ifname) {
+	return ubus.call(`hostapd.${ifname}`, 'get_status');
+}
+
+// Returns null on the configured channel or if the radio can't be returned at
+// all, otherwise the frequency it uses and what the return has to wait for.
+function check_radio(radio, state, idle) {
+	let freqs = configured_freqs(radio.config);
+	let ifname = radio.interfaces?.[0]?.ifname;
+
+	if (!radio.up || !ifname || !length(freqs))
+		return null;
+
+	// a mesh or station interface decides about the channel itself
+	if (length(filter(radio.interfaces, (iface) => iface.config.mode != 'ap')))
+		return null;
+
+	// no status: hostapd doesn't run or is still in a CAC
+	let status = hostapd_status(ifname);
+	if (status?.status != 'ENABLED' || !status.freq || status.freq in freqs)
+		return null;
+
+	let channels = radio_channels(ifname);
+	let cac_ms = 0;
+	let wait;
+	for (let freq in freqs) {
+		let chan = channels[freq];
+		if (!chan || chan.disabled)
+			return null;
+		if (!chan.radar)
+			continue;
+
+		cac_ms = max(cac_ms, chan.dfs_cac_time ?? 60000);
+		if (chan.dfs_state == DFS_UNAVAILABLE)
+			wait = 'the non-occupancy period after a radar';
+		else if (chan.dfs_time < min_wait_ms)
+			wait ??= 'the delay after the non-occupancy period';
+	}
+
+	// without a radar somebody else has changed the channel
+	if (!cac_ms)
+		return null;
+
+	// half a day less, the time of the return differs every night
+	if (state.returned != null &&
+	    uptime() - state.returned < state.wait_days * DAY - DAY / 2)
+		wait ??= `${state.wait_days} days since the last return`;
+
+	if (!idle)
+		wait ??= 'less traffic';
+
+	return { freq: status.freq, ifname, freqs, cac_ms, wait };
+}
+
+function return_radio(name, radio, check) {
+	log(name, `leaving ${check.freq} MHz for the configured channel ${radio.config.channel}, ` +
+		`${check.cac_ms / 1000} s channel availability check`);
+
+	// hostapd ignores an unchanged config, so remove the radio and add it again
+	ubus.call('network.wireless', 'down', { device: name });
+	ubus.call('network.wireless', 'up', { device: name });
+
+	let end = uptime() + check.cac_ms / 1000 + 60;
+	let status;
+	while (status?.status != 'ENABLED' && uptime() < end) {
+		sleep(5000);
+		status = hostapd_status(check.ifname);
+	}
+
+	if (status?.status != 'ENABLED') {
+		// netifd ignores this if the radio is up, e.g. in another check
+		log(name, 'no access point yet after the channel availability check');
+		ubus.call('network.wireless', 'up', { device: name });
+	}
+	else if (status.freq in check.freqs)
+		log(name, `back on the configured channel ${radio.config.channel}`);
+	else
+		log(name, `found a radar again, now on ${status.freq} MHz`);
+}
+
+const radios = ubus.call('network.wireless', 'status');
+if (!radios) {
+	warn('dfs-return: no answer from netifd\n');
+	exit(1);
+}
+
+let state = load_state();
+state.radios ??= {};
+
+// a dry run doesn't wait for the next run, it measures for 10 seconds
+if (dry_run) {
+	state.time = uptime();
+	state.bytes = wifi_bytes(radios);
+	sleep(10000);
+}
+
+let now = uptime();
+let bytes = wifi_bytes(radios);
+let kbits = null;
+// restarted interfaces start at 0, and an old value is from the last night
+if (state.bytes != null && bytes >= state.bytes && now > state.time && now - state.time < 600)
+	kbits = (bytes - state.bytes) * 8 / 1000 / (now - state.time);
+
+state.idle = (kbits != null && kbits <= max_kbits) ? (state.idle ?? 0) + 1 : 0;
+state.time = now;
+state.bytes = bytes;
+
+let idle = state.idle >= (dry_run ? 1 : IDLE_RUNS);
+if (dry_run)
+	print(sprintf('wifi traffic: %.0f kbit/s, idle up to %d kbit/s\n', kbits ?? 0, max_kbits));
+
+for (let name, radio in radios) {
+	let radio_state = state.radios[name] ??= {};
+	let check = check_radio(radio, radio_state, idle);
+
+	if (!check) {
+		delete radio_state.wait;
+		delete radio_state.away;
+		if (dry_run)
+			log(name, 'nothing to do');
+		continue;
+	}
+
+	radio_state.away ??= now;
+
+	if (check.wait) {
+		if (dry_run || check.wait != radio_state.wait)
+			log(name, `on ${check.freq} MHz instead of channel ${radio.config.channel}, ` +
+				`waiting for ${check.wait}`);
+		radio_state.wait = check.wait;
+		continue;
+	}
+
+	if (dry_run) {
+		log(name, `would leave ${check.freq} MHz for channel ${radio.config.channel}`);
+		continue;
+	}
+
+	let relapsed = radio_state.returned != null &&
+		radio_state.away - radio_state.returned < RELAPSE_DAYS * DAY;
+	radio_state.wait_days = relapsed ? min(radio_state.wait_days * 2, MAX_WAIT_DAYS) : 1;
+	radio_state.returned = now;
+	delete radio_state.wait;
+	delete radio_state.away;
+	state.idle = 0;
+	// before the return, a killed script must not try it again
+	save_state(state);
+	return_radio(name, radio, check);
+	exit(0);
+}
+
+save_state(state);
