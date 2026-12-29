@@ -14,17 +14,18 @@
 
   {% set channel_assignments = hostvars[inventory_hostname]['channel_assignments_' + wd['name']] %}
   {% set channel_assignment = (channel_assignments[inventory_hostname] | default(channel_assignments['default'])).split('-') %}
-  {% set channel = channel_assignment[0] | int %}
+  {% set channel = channel_assignment[0] %}
+  {% set channel_num = channel | int %}
   {% set bandwidth = channel_assignment[1] %}
   {% set txpower = channel_assignment[2]|default(False) %}
 
   {% if wd.get('band') == '6g' %}
   {% set maxtxpower = 23 %}
-  {% elif channel < 36 %}
+  {% elif channel == 'auto' or channel_num < 36 %}
   {% set maxtxpower = 20 %}
-  {% elif channel < 52 %}
+  {% elif channel_num < 52 %}
   {% set maxtxpower = 23 %}
-  {% elif channel < 100 %}
+  {% elif channel_num < 100 %}
   {% set maxtxpower = 20 %}
   {% else %}
   {% set maxtxpower = 26 %}
