@@ -30,6 +30,12 @@ hosts:
         # untag private home network on LAN ports
         uci set network.vlan_41.ports='lan1:u lan2:u lan3:u lan4:u internet:t'
         uci commit network; reload_config
+        # Try to fix https://github.com/openwrt/openwrt/issues/24194
+        ethtool -K internet rx off tx off tso off ufo off gso off gro off lro off
+        ethtool -K lan1 rx off tx off tso off ufo off gso off gro off lro off
+        ethtool -K lan2 rx off tx off tso off ufo off gso off gro off lro off
+        ethtool -K lan3 rx off tx off tso off ufo off gso off gro off lro off
+        ethtool -K lan4 rx off tx off tso off ufo off gso off gro off lro off
 
 ipv6_prefix: "2001:bf7:830:bf00::/56"
 
