@@ -8,7 +8,6 @@
     - "{{ images_dir }}/{{ inventory_hostname }}.img"
     - "{{ images_dir }}/{{ inventory_hostname }}.itb"
     - "{{ images_dir }}/{{ inventory_hostname }}.log"
-    - "{{ images_dir }}/{{ inventory_hostname }}.json"
 
 - name: Create Download directory
   file:
@@ -21,10 +20,12 @@
   set_fact:
     imagebuilder_path: "{{ [dl_dir, (imagebuilder | basename) | trim] | path_join }}"
 
+# the checksum also triggers a new download when the snapshot changed
 - name: Download Imagebuilder if upstream is newer
   get_url:
     url: "{{ imagebuilder }}"
     dest: "{{ dl_dir }}/{{ imagebuilder_filename }}"
+    checksum: "sha256:{{ imagebuilder | dirname }}/sha256sums"
     mode: "644"
   when: '"http" in imagebuilder'
 
@@ -61,33 +62,33 @@
     chdir: "{{ build_dir }}"
     cmd: grep -oP 'CONFIG_TARGET_ARCH_PACKAGES="\K[^"]+' .config
   register: instr_set_result
-  when: "instr_set is not defined and feed_version is defined"
+  when: "instr_set is not defined and feed_version is defined and not imagebuilder_standalone"
   changed_when: false
 
 - name: Extract Instruction set if needed
   set_fact:
     instr_set: "{{ instr_set_result.stdout_lines | first }}"
-  when: "instr_set is not defined and feed_version is defined"
+  when: "instr_set is not defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Set OPKG mirror
   replace:
     path: "{{ build_dir }}/repositories.conf"
-    regexp: 'https://downloads\.openwrt\.org/'
+    regexp: "https://downloads\\.openwrt\\.org/"
     replace: "{{ openwrt_mirror }}/"
-  when: 'uses_opkg is defined and feed_version is defined'
+  when: "uses_opkg is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Insert falter OPKG feed
   lineinfile:
     path: "{{ build_dir }}/repositories.conf"
     line: "{{ feed | replace('__INSTR_SET__', instr_set) }}"
-  when: 'uses_opkg is defined and feed_version is defined'
+  when: "uses_opkg is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add falter OPKG feed key
   copy:
     src: "files/packagefeed_master.pub"
     dest: "{{ build_dir }}/keys/61a078a38408e710" # matches fingerprint
     mode: "preserve"
-  when: "uses_opkg is defined and feed_version is defined"
+  when: "uses_opkg is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Disable OPKG signature verification if required
   lineinfile:
@@ -100,21 +101,21 @@
   file:
     path: "{{ build_dir }}/repositories"
     state: touch
-    mode: '0600'
-  when: uses_apk is defined and feed_version is defined
+    mode: "0600"
+  when: uses_apk is defined and feed_version is defined and not imagebuilder_standalone
 
 - name: Set APK mirror
   replace:
     path: "{{ build_dir }}/repositories"
-    regexp: 'https://downloads\.openwrt\.org/'
+    regexp: "https://downloads\\.openwrt\\.org/"
     replace: "{{ openwrt_mirror }}/"
-  when: 'uses_apk is defined and feed_version is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add falter APK feed
   lineinfile:
     path: "{{ build_dir }}/repositories"
     line: "{{ feed | replace('__INSTR_SET__', instr_set) }}"
-  when: 'uses_apk is defined and feed_version is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add falter APK feed to image
   lineinfile:
@@ -122,35 +123,35 @@
     line: "{{ feed | replace('__INSTR_SET__', instr_set) }}"
     create: true
     mode: "644"
-  when: 'uses_apk is defined and feed_version is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add falter APK feed key
   copy:
     src: "files/falter.snapshot.pem"
     dest: "{{ build_dir }}/keys/"
     mode: "preserve"
-  when: 'uses_apk is defined and feed_version is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add falter APK feed key to image
   copy:
     src: "files/falter.snapshot.pem"
     dest: "{{ configs_dir }}/etc/apk/keys/"
     mode: "preserve"
-  when: 'uses_apk is defined and feed_version is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone"
 
 - name: Add custom APK feed key
   copy:
     src: "{{ feed_key }}"
     dest: "{{ build_dir }}/keys/falter.custom.pem"
     mode: "preserve"
-  when: 'uses_apk is defined and feed_version is defined and feed_key is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone and feed_key is defined"
 
 - name: Add custom APK feed key to image
   copy:
     src: "{{ feed_key }}"
     dest: "{{ configs_dir }}/etc/apk/keys/falter.custom.pem"
     mode: "preserve"
-  when: 'uses_apk is defined and feed_version is defined and eed_key is defined'
+  when: "uses_apk is defined and feed_version is defined and not imagebuilder_standalone and feed_key is defined"
 
 - name: Override compat_version check to bbb-configs exclusive value 9.9
   lineinfile:
@@ -183,8 +184,10 @@
   debug:
     var: make_command
 
+# the build fails only after the log is written
 - name: Run Imagebuilder
   changed_when: false
+  failed_when: false
   command:
     chdir: "{{ build_dir }}"
     argv:
@@ -195,9 +198,14 @@
 
 - name: Write build log to output dir
   copy:
-    content: "{{ output.stderr }}"
+    content: "{{ output.stderr | default(output.msg) }}"
     dest: "{{ images_dir }}/{{ inventory_hostname }}.log"
     mode: "preserve"
+
+- name: Fail if the Imagebuilder failed
+  fail:
+    msg: "Imagebuilder failed, see {{ images_dir }}/{{ inventory_hostname }}.log"
+  when: output.rc | default(1) != 0
 
 - name: Find output image
   find:
@@ -224,3 +232,21 @@
     src: "{{ image_src }}"
     dest: "{{ image }}"
     mode: "preserve"
+
+# The extracted ImageBuilder takes a lot of space for every host. The built
+# images in bin/ are kept, vm.sh uses them. A failed build keeps everything.
+- name: Find the workdir contents
+  find:
+    paths: "{{ build_dir }}"
+    file_type: any
+    hidden: true
+    excludes: bin
+  register: build_dir_contents
+
+- name: Remove the workdir except the built images
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ build_dir_contents.files }}"
+  loop_control:
+    label: "{{ item.path }}"

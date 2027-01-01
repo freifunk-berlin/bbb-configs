@@ -40,10 +40,6 @@ hosts:
     model: "mikrotik_routerboard-wap-g-5hact2hnd"
 
 snmp_devices:
-  - hostname: baumex-cube
-    address: 10.248.28.130
-    snmp_profile: mikrotik_60g
-
   - hostname: baumex-litebeam
     address: 10.248.28.131
     snmp_profile: airos_8
@@ -58,13 +54,6 @@ ipv6_prefix: "2001:bf7:840:3b00::/56"
 # --DHCP: 10.248.28.192/26
 
 networks:
-  # MESH - Vaterhaus 60 GHz - Cube
-  - vid: 10
-    role: mesh
-    name: mesh_vater_60g
-    prefix: 10.248.28.160/32
-    ipv6_subprefix: -10
-    ptp: true
 
   # MESH - Vaterhaus 5 GHz - Litebeam
   - vid: 11
@@ -158,7 +147,6 @@ networks:
     ipv6_subprefix: 1
     assignments:
       baumex-core: 1 # 10.248.28.129
-      baumex-cube: 2 # 10.248.28.130
       baumex-litebeam: 3 # 10.248.28.131
       baumex-vorne: 4 # 10.248.28.132
       baumex-hinten: 5 # 10.248.28.133

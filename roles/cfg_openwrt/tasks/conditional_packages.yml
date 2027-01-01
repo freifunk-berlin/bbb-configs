@@ -1,4 +1,11 @@
 ---
+- name: "Add the collectd SNMP plugin to query the SNMP devices"
+  set_fact:
+    packages: "{{ packages + ['collectd-mod-snmp'] }}"
+  when:
+    - snmp_devices | default([]) | length > 0
+    - packages | select('match', '^collectd-mod-') | list | length > 0
+
 - name: "Add irqbalance if multicore"
   set_fact:
     packages: "{{ packages + ['irqbalance'] }}"
@@ -25,6 +32,13 @@
     - luci-app-dawn
     - umdns
 
+- name: "Add uneighbord on OpenWrt 25.12 and newer"
+  set_fact:
+    packages: "{{ packages + ['uneighbord'] }}"
+  when:
+    - role == 'corerouter' or role == 'ap'
+    - openwrt_version == 'snapshot' or openwrt_version is version('25.12', '>=')
+
 - name: "Add tunspace if configured"
   set_fact:
     packages: "{{ packages + ['tunspace', 'wireguard-tools'] }}"
@@ -40,6 +54,22 @@
     - low_mem | default(false)
     - not (low_flash | default(false))
 
+# blockd starts the logging when the stick gets mounted
+- name: "Add USB storage support for logging to a USB stick"
+  set_fact:
+    packages: "{{ packages + log_usb_packages }}"
+  vars:
+    log_usb_packages:
+      - kmod-usb-storage
+      - block-mount
+      - blockd
+      - kmod-fs-vfat
+      - kmod-nls-cp437
+      - kmod-nls-iso8859-1
+      - kmod-fs-exfat
+      - kmod-fs-ext4
+  when: log_usb | default(false) | bool
+
 - name: "Add debugging-packages on core-routers"
   set_fact:
     packages: "{{ packages + ['mosh-server', 'tmux'] }}"
@@ -47,6 +77,22 @@
     - role == 'corerouter'
     - not (low_mem | default(false))
     - not (low_flash | default(false))
+
+- name: "Add adblock-fast on core-routers"
+  set_fact:
+    packages: "{{ packages + ['adblock-fast', 'luci-app-adblock-fast', 'ca-bundle', 'gawk', 'grep', 'sed', 'coreutils-sort'] }}"
+  when:
+    - role == 'corerouter'
+    - adblock_enabled | default(false) | bool
+    - adblock_provider == 'fast'
+
+- name: "Add adblock-lean on core-routers"
+  set_fact:
+    packages: "{{ packages + ['adblock-lean'] }}"
+  when:
+    - role == 'corerouter'
+    - adblock_enabled | default(false) | bool
+    - adblock_provider == 'lean'
 
 - name: "Remove or replace packages on low mem and low flash"
   set_fact:
@@ -70,7 +116,6 @@
     - -opkg
     - -tcpdump
     - tcpdump-mini
-    - -vnstat
 
 - name: "Remove Luci on low mem and low flash"
   set_fact:
@@ -100,4 +145,21 @@
     packages: "{{ packages + ['qos-scripts'] }}"
   when:
     - networks is defined
-    - networks | selectattr('ingress', 'defined') | count > 0 or networks | selectattr('egress', 'defined') | count > 0
+    - networks | rejectattr('qos_engine', 'defined') | selectattr('ingress', 'defined') | count > 0
+      or networks | rejectattr('qos_engine', 'defined') | selectattr('egress', 'defined') | count > 0
+      or networks | selectattr('qos_engine', 'defined') | rejectattr('qos_engine', 'equalto', 'qosify') | selectattr('ingress', 'defined') | count > 0
+      or networks | selectattr('qos_engine', 'defined') | rejectattr('qos_engine', 'equalto', 'qosify') | selectattr('egress', 'defined') | count > 0
+
+- name: "Add qosify support if configured"
+  set_fact:
+    packages: "{{ packages + ['qosify'] }}"
+  when:
+    - networks is defined
+    - networks | selectattr('qos_engine', 'defined') | selectattr('qos_engine', 'equalto', 'qosify') | selectattr('ingress', 'defined') | count > 0
+      or networks | selectattr('qos_engine', 'defined') | selectattr('qos_engine', 'equalto', 'qosify') | selectattr('egress', 'defined') | count > 0
+
+- name: "Remove OLSR on bird-only hosts"
+  set_fact:
+    packages: "{{ packages | reject('match', '^(olsrd|luci-app-olsr|collectd-mod-olsrd|wg-installer-server-hotplug-olsrd)') | list }}"
+  when:
+    - bird_only | bool

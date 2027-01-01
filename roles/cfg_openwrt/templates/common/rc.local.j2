@@ -1,12 +1,17 @@
 # Put your custom commands here that should be executed once
 # the system init finished. By default this file does nothing.
+#
+# sysfs_overrides/cpu_governor moved to init.d/sysfs-overrides.j2 - rc.local runs too late (START=95).
 
+{% if role != 'corerouter' %}
+{# corerouters load the bridge rules with fw4 #}
 NFT_CONF="/etc/nftables.conf"
 if [[ -f "$NFT_CONF" ]]; then
     # sleep in order to make sure all interfaces are created
     sleep 10
     nft -f "$NFT_CONF"
 fi
+{% endif %}
 
 {% if sysupgrade_preserve_custom_files|default(False) %}
 # sysupgrade_preserve_custom_files was set. Therefore delete all
@@ -19,16 +24,6 @@ rm -vf /lib/apk/packages/*.conffiles*
     {% else %}
 sed -i '/^ \/etc/d' /usr/lib/opkg/status
     {% endif %}
-{% endif %}
-
-{% for override in sysfs_overrides | default([]) %}
-echo {{ override['value'] }} > {{ override['path'] }}
-{% endfor%}
-
-{% if role == 'corerouter' or role == 'gateway' %}
-# make sure mld listener reports are frequently sent on
-# gateways and core routers
-/etc/force_mcast_mld_reports.sh &
 {% endif %}
 
 {% for cmd in rclocal | default([]) %}

@@ -15,7 +15,6 @@ hosts:
     role: corerouter
     int_port: eth0
     model: "x86-64"
-    openwrt_version: 24.10-SNAPSHOT
     host__packages__to_merge:
       - kmod-mlx5-core
     host__rclocal__to_merge:
@@ -51,6 +50,10 @@ snmp_devices:
   - hostname: rhnk-rhxb
     address: 10.31.153.11
     snmp_profile: af60
+
+  - hostname: rhnk-klunker-60ghz
+    address: 10.31.153.14
+    snmp_profile: mikrotik_60g
 
   - hostname: rhnk-emma
     address: 10.31.153.15
@@ -142,8 +145,9 @@ networks:
     prefix: 10.230.3.15/32
     ipv6_subprefix: -15
     ptp: true
-    mesh_metric: 512
-    mesh_metric_lqm: ["default 0.7"] # prefer rhxb link
+    # prefer 60 GHz via RHNK, L105, SIMEON, LAUSE over direct 5 GHz link
+    mesh_metric: 768
+    mesh_metric_lqm: ["default 0.7"]
 
   - vid: 20
     role: mesh

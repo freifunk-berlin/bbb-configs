@@ -13,7 +13,11 @@
         {% set ifname = getPortIfname(network) %}
     {% endif %}
 
-{{- (ifname if ifname | length <= 15) | mandatory('The generated interface name exceeds the 15 characters limit of the linux kernel. Try to shorten the name to resolve this.') -}}
+{%- if ifname | length > 15 %}
+{{ undef('The generated interface name "' ~ ifname ~ '" exceeds the 15 characters limit of the linux kernel. Try to shorten the name to resolve this.') }}
+{%- else -%}
+{{- ifname -}}
+{%- endif %}
 {% endmacro %}
 
 {# Retrieve the Port Name of a network. This is either a physical vlan subinterface, or the switch vlan subinterface from DSA #}
@@ -37,7 +41,7 @@
 {{- 'br-' + getUciIfname(network) -}}
 {% endmacro %}
 
-{# Retrieve the UCI/OpenWRT internal name of a network. #}
+{# Retrieve the UCI/OpenWrt internal name of a network. #}
 {% macro getUciIfname(network) %}
 {{- network['name'] if 'name' in network else network['role'] -}}
 {% endmacro %}
@@ -53,7 +57,7 @@
 {# Do we need to configure a port or is this network only connected local (e.g. Mesh Endpoint on the core router)
  # Warning: returns a bool. Use |from_json filter when calling #}
 {% macro isPortNeeded(network) %}
-{{- (not (role == 'corerouter' and network.get('mesh_ap') == inventory_hostname)) | to_yaml -}}
+{{- (not (role == 'corerouter' and network.get('mesh_ap') == inventory_hostname)) | to_json -}}
 {% endmacro %}
 
 {# Retrieve the networks which shall be bridged to wifi
@@ -77,3 +81,18 @@
     ] -%}
 {{- mac|join(':') -}}
 {%- endmacro %}
+
+{# Retrieve the MAC addresses of all routers of this location on networks towards wireless mesh, which are the
+ # VLAN interfaces to mesh APs and their own mesh wifi interfaces. Both use generateDeterministicMAC() seeded with
+ # the router's hostname and the network name, so every host of the location can compute them.
+ # Warning: returns a list. Use |from_json filter when calling #}
+{% macro getLocationMeshRouterMACs() %}
+    {% set macs = [] %}
+    {# keyed_groups replace invalid characters of group names (e.g. '-') with '_' #}
+    {% for host in groups['location_' ~ (location | regex_replace('\\W', '_'))] | default([]) if hostvars[host]['role'] != 'ap' %}
+        {% for network in hostvars[host]['networks'] | selectattr('role', 'equalto', 'mesh') | selectattr('mesh_ap', 'defined') %}
+            {% set _ = macs.append(generateDeterministicMAC(host ~ '-' ~ network['name'])) %}
+        {% endfor %}
+    {% endfor %}
+{{- macs | unique | list | to_json -}}
+{% endmacro %}

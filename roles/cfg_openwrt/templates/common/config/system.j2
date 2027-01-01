@@ -3,10 +3,18 @@ config system
         option zonename '{{ zonename }}'
         option timezone '{{ timezone }}'
         option ttylogin '0'
-{% if low_mem | default(false) %}
-        option log_size '{{ log_size | default(64)}}'
+{% set log_buffer_size = log_size | default(64 if low_mem | default(false) else 1024) %}
+{% if log_usb | default(false) | bool %}
+        option log_buffer_size '{{ log_buffer_size }}'
+        option log_file '/mnt/log/{{ inventory_hostname }}.log'
+        option log_size '{{ log_usb_size | default(10240) }}'
 {% else %}
-        option log_size '{{ log_size | default(1024)}}'
+        option log_size '{{ log_buffer_size }}'
+{% endif %}
+{% if log_ip is defined %}
+        option log_ip '{{ log_ip }}'
+        option log_port '{{ log_port | default(514) }}'
+        option log_proto '{{ log_proto | default('udp') }}'
 {% endif %}
         option urandom_seed '0'
         option compat_version '9.9' # hardcoded to a bbb-configs exclusive version identifier, matches patch in image builder, because we dont retain device config.
@@ -44,7 +52,16 @@ config led 'led_{{ led['name'] }}'
         option mode '{{ led['mode'] }}'
 {% endif %}
 {% if led['dev'] is defined %}
-        option mode '{{ led['dev'] }}'
+        option dev '{{ led['dev'] }}'
+{% endif %}
+{% if led['iface'] is defined %}
+        option iface '{{ led['iface'] }}'
+{% endif %}
+{% if led['minq'] is defined %}
+        option minq '{{ led['minq'] }}'
+{% endif %}
+{% if led['maxq'] is defined %}
+        option maxq '{{ led['maxq'] }}'
 {% endif %}
 {% endfor %}
 

@@ -82,7 +82,7 @@ Without the `mac_override` these devices will still function, but generate a new
 
 #### Init Script rc.local
 
-For special use cases you can add lines to a script file. This script runs once after installation of the image. One use case is untagging certain vlans on some ports. For this it is important to check the model file at `group_vars/` to find the correct ports.
+For special use cases you can add lines to `/etc/rc.local`. It runs at the end of every boot, not only after the installation, so the lines have to work when they run again, e.g. `uci set` followed by `uci commit` and a reload. One use case is untagging certain vlans on some ports. For this it is important to check the model file at `group_vars/` to find the correct ports.
 
 ```yml
     host__rclocal__to_merge:
@@ -115,6 +115,28 @@ snmp_devices:
     address: 10.31.6.11   # static ip of the device
     snmp_profile: airos_8 # SNMP profile
 ```
+
+### remote logging
+
+The log of a router is kept in memory and lost with every reboot. To also send it to a syslog server, set its address for the location or for single hosts:
+
+```yml
+log_ip: 10.31.42.10
+log_port: 514   # optional, default
+log_proto: udp  # optional, udp (default) or tcp
+```
+
+The server gets the lines in the BSD syslog format (RFC 3164) with the hostname of the router.
+
+A router with a USB port can also write its log to a USB stick, where it survives reboots and new images:
+
+```yml
+log_usb: true
+log_usb_size: 10240         # optional, size of the log file in KiB (default)
+log_usb_device: /dev/sdb1   # optional, default is the first USB storage device (/dev/sda1 or /dev/sda)
+```
+
+The log is written to `<hostname>.log` on the stick, a full file is kept once as `<hostname>.log.old`. The stick can be formatted with FAT32, exFAT or ext4. The logging starts when the stick gets mounted, also when it is plugged in later. Lines logged before that are not written.
 
 ### airos dfs reset
 
@@ -155,7 +177,7 @@ networks:
                               # worse for olsr, so certain links are preferred. Must be higher then 0.2,
                               # otherwise link wont work. Only used to connect to Falter-Routers.
     mesh_metric: 1024         # overrides the default metrics for for babel routing.
-                              # Lower metrics means a route is preferred. Babel is used within bbb-configs.
+                              # Lower metrics means a route is preferred. Babel is used within BBB-Configs.
                               # Defaults can be found at group_vars/all/general.yml
     untagged: true            # untags the vlan. It is commonly used for tunnel-uplinks. Only one
                               # network can be untagged. For more advanced use cases, look under
@@ -180,13 +202,27 @@ networks:
     assignments:              # assign static addresses to devices
       magda-core: 1
 
+  - vid: 41
+    role: dhcp
+    name: priv
+    prefix: 192.168.0.0/24    # with nat: true, IPv4 may be RFC1918 and is reused freely across locations
+    ipv6_subprefix: 1         # IPv6 stays native Freifunk; combine with inbound_filtering for privacy
+    inbound_filtering: true
+    nat: true                 # masquerade IPv4 behind the core-router's Freifunk address. The prefix is not
+                              # announced via Babel/OLSR, and hosts get <name>.lan DNS records on the core only
+    dhcp_start: 11            # first address of the DHCP pool (default 2). Keeps lower addresses free for static hosts
+    no_corerouter_dns_record: true
+    assignments:
+      magda-core: 1
+      magda-nas: 8
+
   - vid: 42
     role: mgmt                # create a management vlan in which we can reach every device on this site for maintenance
     prefix: 10.31.42.0/28
     gateway: 1
     dns: 1                    # used to tell accesspoints the location of dns server at assignment number n
     ntp: 1                    # used to tell accesspoints to use the ntp server of the core router
-    ipv6_subprefix: 1
+    ipv6_subprefix: 2
     assignments:              # assign static(!) addresses from mgmt-network to individual devices/interfaces.
       magda-core: 1           # core router gets 1st address. In result it will be reachable at 10.31.42.1
       magda-switch: 2         # 10.31.42.2 ...
@@ -242,6 +278,64 @@ If there are routes via the tunnels the following command will show a non empty 
 
 If you have multiple uplinks and want one to be preferred, set different link metrics for the different uplinks.
 
+### uplink via wireless
+
+You can configure the router to connect to an existing external WiFi network (e.g., a neighbor's home internet) and use it as an uplink. The wireless interface operates in station mode and is placed inside the tunspace namespace alongside the wireguard tunnel.
+
+```yaml
+  - vid: 51
+    role: wireless_uplink
+    wireless_ssid: "NeighborWiFi"
+    wireless_encryption: psk2             # none, psk2, sae, sae-mixed
+    wireless_key: "file:/root/wireless_uplink_key"  # Required if wireless_encryption is not none
+    wireless_hidden: true                 # Optional: connect to hidden SSID
+    radio: 11g_standard                   # 11g_standard or 11a_standard
+    uplink_ipv4: 192.168.1.42/24          # Optional: DHCP if omitted
+    uplink_gateway: 192.168.1.1           # Required if uplink_ipv4 is set
+
+  - role: tunnel
+    ifname: ts_wg0
+    ...
+```
+
+The wireless uplink works together with tunnel configurations. The wireless interface is moved into the tunspace namespace where the wireguard tunnel also operates.
+
+**Encryption modes:**
+- `none` - Open network (no password)
+- `psk2` - WPA2-PSK
+- `sae` - WPA3 SAE
+- `sae-mixed` - WPA2/WPA3 mixed mode
+
+**Notes:**
+- Only usable on corerouter role
+- The specified radio must be available on the router model
+- Passwords use the `file:/path/to/file` pattern and are replaced on first boot
+- **Mesh networks on the same radio will not be configured.** On the core router, when a wireless uplink is configured on a radio, any mesh (802.11s) interfaces on that same radio will be skipped. This is because both the STA (wireless uplink) and the mesh interfaces would try to set the channel. Whoever succeeds first defines it, making the configuration unreliable.
+
+**Device Limitations:**
+Not all devices support running multiple APs, 802.11s mesh, and a STA (station) interface simultaneously on the same radio. To check if your device supports this configuration, run:
+
+```
+iw phy phy0 info
+```
+
+Look for the "valid interface combinations" section. Each line describes which combinations of interface types the radio can handle concurrently. For example:
+
+```
+valid interface combinations:
+         * #{ IBSS } <= 1, #{ AP, mesh point } <= 16, #{ managed } <= 19,
+           total <= 19, #channels <= 1, STA/AP BI must match, radar detect widths: { 20 MHz (no HT), 20 MHz, 40 MHz, 80 MHz, 160 MHz }
+```
+
+If your device doesn't support the combination you need, consider:
+- Using a separate radio for the wireless uplink (e.g., 2.4 GHz radio for uplink, 5 GHz for mesh/AP)
+- Using a different device model that supports the required combination
+
+**Channel Limitations:**
+When using a wireless uplink, the radio will use whatever channel is configured on the upstream network and may not be able to mesh with other routers. Our mesh network typically uses channel 13 (2.4 GHz) or channel 36 (5 GHz).
+
+Since most devices are equipped with two radios, you can use one radio for the uplink and the other for meshing with a neighbor. However, depending on the frequency band remaining for meshing, you may get lower bandwidth (2.4 GHz) or reduced range (5 GHz).
+
 ### uplink over LTE modem
 
 Many LTE USB sticks work as a so called USB CDC Net device. They emulate a standard ethernet device without any need for further configuration.
@@ -282,6 +376,63 @@ qmi:
 ```
 
 
+### ext
+
+The `ext` role is used to integrate external networks with the Freifunk router. This is useful in several scenarios:
+
+**Extend external network via ports**: When you have an external network (e.g., a FritzBox with 192.168.x.x IP range) and want to extend it through the Freifunk router's ports:
+
+```yml
+  - vid: 41
+    role: ext
+    name: private
+    untagged: true
+```
+
+**Redistribute via WiFi**: To expose an external network via its own SSID with a custom wireless profile:
+
+```yml
+  - vid: 41
+    role: ext
+    name: private
+    no_corerouter_dns_record: true
+    enforce_client_isolation: false
+```
+
+Along with a wireless profile that references the network by name:
+
+```yml
+location__wireless_profiles__to_merge:
+  - name: hts4
+    devices:
+      - radio: 11g_standard
+      - radio: 11a_standard
+    ifaces:
+      - mode: ap
+        ssid: hts4
+        encryption: sae-mixed
+        key: "file:/root/wifi_pass"
+        network: private
+        radio: [11a_standard, 11g_standard]
+        ifname_hint: pr
+```
+
+See [wireless profiles](#wireless-profiles) for more details.
+
+**Container networking**: To make Podman/Docker container networks routable in the mesh:
+
+```yml
+  - vid: 43
+    untagged: true
+    ifname: podman0
+    name: podman
+    role: ext
+    prefix: 10.248.33.72/29
+    ipv6_subprefix: 3
+    assignments:
+      podtwo-core: 1
+```
+
 ### bandwith limits
 
 An optional configuration parameter can be added to any non-tunnel interface to limit the bandwitdh available on that interface.  When either `ingress` or `egress` are included in any interface definition, qos-scripts will be installed.  The values for `ingress` and `egress` are in MBit/s.
@@ -294,6 +445,62 @@ An optional configuration parameter can be added to any non-tunnel interface to 
 ```
 
 **WARNING:** This is made ineffective if [flow offloading](#flow-offloading) is enabled.
+
+By default this installs [`qos-scripts`](https://github.com/openwrt/packages/tree/master/net/qos-scripts) (a legacy HTB-based shaper). To use [`qosify`](https://github.com/openwrt/qosify) instead - a maintained CAKE + eBPF-based shaper with DSCP classification and per-link overhead compensation, recommended for new links - add `qos_engine: qosify`:
+
+```yml
+  - vid: 50
+    role: uplink
+    ingress: 150
+    egress: 50
+    qos_engine: qosify
+    qosify_overhead_type: pppoe-llcsnap   # optional, defaults to 'none' - see qosify's overhead_type
+    qosify_overhead_vlan: 1               # optional, VLAN tags on the line, e.g. for VDSL with VLAN 7
+```
+
+UDP traffic without a rule is set to best effort. To keep the DSCP values the devices set and only mark unmarked UDP traffic as best effort, set this for the location or host:
+
+```yml
+qosify_dscp_default_udp: "+besteffort"
+```
+
+Additional rules, in the syntax of qosify's mapping files, override the defaults of `/etc/qosify/00-defaults.conf`, for example to mark SSH as best effort unless the client sets a DSCP value:
+
+```yml
+qosify_rules:
+  - "tcp:22 +besteffort"
+```
+
+### ad blocking
+
+Corerouters can block ads with dnsmasq:
+
+```yml
+adblock_enabled: true
+adblock_provider: lean   # fast (default) or lean
+```
+
+`fast` uses adblock-fast from the OpenWrt packages feed, `lean` uses adblock-lean from the falter feed. adblock-lean is configured with the `adblock_lean_*` variables in `group_vars/role_corerouter/general.yml`. It blocks ads and threats with the hagezi `pro` and `tif.mini` lists, the `medium` preset of adblock-lean. The blocklist is kept in memory, so the router downloads it again after a reboot.
+
+### images with custom packages
+
+To build images with patched or additional packages, build your own ImageBuilder from an OpenWrt tree:
+
+```sh
+./build-imagebuilder.sh ~/openwrt example-core
+```
+
+The script collects the packages of the given hosts, selects them in the OpenWrt tree and builds an ImageBuilder which contains all of them and uses no remote repositories. The tree needs all feeds the packages come from, including `falter`. Packages are taken from the tree and its feeds as they are, so patch them there or point a feed to a local checkout with `src-link` in `feeds.conf`. A single package of a feed can be replaced with `-o <package-dir>`.
+
+The script replaces the `.config` of the tree and keeps a backup next to it. Then set the ImageBuilder for the hosts and build the images as usual:
+
+```yml
+hosts:
+  - hostname: example-core
+    openwrt_version: snapshot   # has to match the OpenWrt tree
+    imagebuilder: "/home/user/openwrt/bin/targets/ipq40xx/generic/openwrt-imagebuilder-ipq40xx-generic.Linux-x86_64.tar.zst"
+    imagebuilder_standalone: true
+```
 
 ### ssh-keys
 
@@ -312,6 +519,58 @@ ssh_keys:
   - comment: John
     key: ssh-ed25519 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX Keyname
 ```
+### packages
+
+To add packages to a specific host, add the packages to the host definition:
+
+```yml
+hosts:
+  - hostname: example-core
+    role: corerouter
+    model: "cudy_tr3000-v1"
+    host__packages__to_merge:
+      - htop
+      - nano
+      - curl
+```
+
+To remove a package that is installed by default, prefix it with a `-`:
+
+```yml
+host__packages__to_merge:
+  - "-kmod-ath10k-ct -ath10k-firmware-qca988x-ct"
+  - "kmod-ath10k ath10k-firmware-qca988x"
+```
+
+This is useful for replacing kernel modules with alternative versions.
+
+### sysfs overrides and CPU governor
+
+`sysfs_overrides` writes arbitrary `value`s to arbitrary sysfs `path`s at boot, generically - it has no knowledge of what any given path does:
+
+```yml
+sysfs_overrides:
+  - path: /sys/class/leds/some-led/brightness
+    value: 0
+```
+
+Applied by a dedicated `/etc/init.d/sysfs-overrides` (not `rc.local` - see below), early in boot (`START=12`), **in the order listed**. A missing path or a failed write is logged via `logger` (visible in `logread`, tag `sysfs-overrides`) and that entry is skipped; it does not abort the rest of the list or fail the boot.
+
+Ordering matters for anything whose path only exists conditionally - the canonical example is a cpufreq governor's own tunables (e.g. `ondemand`'s `sampling_rate`, `sampling_down_factor`, `up_threshold` under `/sys/devices/system/cpu/cpufreq/ondemand/`), which the kernel only creates once that governor is actually selected. For exactly this case, use `cpu_governor` instead of a raw `scaling_governor` sysfs_overrides entry:
+
+```yml
+cpu_governor: ondemand
+sysfs_overrides:
+  - path: /sys/devices/system/cpu/cpufreq/ondemand/sampling_rate
+    value: 400000
+  - path: /sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor
+    value: 5
+  - path: /sys/devices/system/cpu/cpufreq/ondemand/up_threshold
+    value: 40
+```
+
+`cpu_governor` is applied before `sysfs_overrides`, in the same init script, which is what guarantees the tunables directory exists by the time the entries above run - not any governor-specific logic in `sysfs_overrides` itself. `cpu_governor` only writes `cpu0`'s `scaling_governor`; this assumes a single shared cpufreq policy across all cores, true for most embedded router SoCs (verified for `avm_fritzbox-7530`/IPQ40xx via `cpu0/cpufreq/related_cpus` listing every core). Hardware with independent per-core policies needs one `sysfs_overrides` entry per core instead of `cpu_governor`.
+
 ### wireless profiles
 
 <!-- TODO: this section needs to be improved -->
@@ -353,6 +612,7 @@ location__wireless_profiles__to_merge:
         network: prdhcp
         radio: [11a_standard, 11g_standard]
         ifname_hint: prdhcp
+        ieee80211r: true # fast roaming between the radios and APs with this SSID
 ```
 
 ## groups_vars/
@@ -366,7 +626,7 @@ There are also files for the standard ssh keys and definitions for the Wi-Fi pro
 
 ### model_files
 
-These files define how bbb-configs needs to handle different hardware models:
+These files define how BBB-Configs needs to handle different hardware models:
 
 ```yml
 ---
@@ -382,7 +642,7 @@ switch_ignore_ports: [1, 2, 3, 4]       # omit ports, that exist in software but
 int_port: eth0                          # hardware-device on which swconfig works on
 
 # For DSA use
-dsa_ports:                              # list of ports obtained from boards.json
+dsa_ports:                              # list of ports obtained from board.json
   - lan1
   - lan2
   - wan
@@ -399,7 +659,7 @@ wireless_devices:                       # definitions for the devices radios
     path: ffe0a000.pcie/pcia000:02/a000:02:00.0/a000:03:00.0
     ifname_hint: wlan2
 
-poe_ports:                              # definitions for the devices poe Ports. You can obtain this info from /etc/boards.json
+poe_ports:                              # definitions for the devices poe Ports. You can obtain this info from /etc/board.json
   - name: PoE Power Port0
     gpio_pin: 400
     value: 0
@@ -411,18 +671,49 @@ Band replaces hwmode since 21.02.2.
 Possible values for `htmode_prefix` are HT (802.11n), VHT (802.11ac) and HE (802.11ax).
 The htmode_prefix setting corresponds with the htmode option.
 
-To create a new model file for a device with **swconfig** you can use the following commands to get information about the switch on a standard OpenWRT install:
+To create a new model file for a device with **swconfig** you can use the following commands to get information about the switch on a standard OpenWrt install:
 
 - `swconfig list` to list all switches e.g. switch0
 - `swconfig dev switch0 help` to get information about the switch
 - `swconfig dev switch0 show` to get information about the state of the switch and ports
 
-Note: If you want to create a new model_file you can have a look at `/etc/config/wireless` on a standard OpenWRT
+Note: If you want to create a new model_file you can have a look at `/etc/config/wireless` on a standard OpenWrt
 install to obtain the path information for the wireless_devices.
 
 For a model using **DSA** instead of swconfig you can obtain the needed information from
 
 `cat /etc/board.json`
+
+### Custom OpenWrt Version
+
+If you don't want to use the default OpenWrt version to build your location's firmware you have to create new **version file**. The version files can be found  `group_vars` directory and start with `version_` prefix e.g. `group_vars/version_25_12_snapshot.yml`
+
+- `XX` Mayor
+- `YY` Minor
+- `ZZ` Bug fix / `snapshot`
+
+Version files for specific OpenWrt versions have to follow this format: **version_XX_YY_ZZ.yml**. They also need to use the same feed version and url as their snapshot counterpart.
+
+For stable branches there is also **version_XX_YY_latest.yml**, containing the concrete version, e.g. `openwrt_version: 25.12.6`. Models use the channel (`openwrt_version: 25.12-latest`) and the version file overrides it, so a point release bump only changes this file. Location overrides must use a concrete version, not a channel.
+
+example filename: version_25.12.4.yml
+```yml
+feed_version: 1.6.0-snapshot
+feed: "https://firmware.berlin.freifunk.net/feed/{{ feed_version }}/packages/__INSTR_SET__/falter/packages.adb"
+uses_apk: true
+```
+
+OpenWrt switched its package manager from `opkg` to `apk` between the 24.10 and 25.12. We are currently in this transitioning phase and therefore need the options `feed` and `uses_apk`.
+
+After creating such a file you can use
+
+```yml
+openwrt_version: XX.YY.ZZ
+# for this example it would be:
+openwrt_version: 25.12.4
+```
+
+in your location file to build a firmware with your specific version. It is currently **not possible** to garanty completly identical builds if too much time (>= one week) lies between to builds, do to automatic package builders. So backup your firmware builds for later uses.
 
 ## inventory/
 

@@ -1,8 +1,8 @@
 ---
 location: basta
 location_nice: Schererstr 8
-latitude: 52.548189957239830
-longitude: 13.367031291128984
+latitude: 52.548189957239828
+longitude: 13.367031291128985
 
 contact_nickname: "Perry"
 contacts:
@@ -11,7 +11,7 @@ contacts:
 hosts:
   - hostname: basta
     role: corerouter
-    model: "siemens_ws-ap3610"
+    model: "sophos_ap100c"
     wireless_profile: basta
     host__rclocal__to_merge:
       - |
@@ -74,6 +74,8 @@ networks:
     name: meshlan
     prefix: 10.230.226.213/32
     ipv6_subprefix: -1
+    assignments:
+      basta: 1
 
   # MESH - 5 GHz 802.11s
   - vid: 20

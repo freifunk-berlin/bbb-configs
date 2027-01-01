@@ -8,13 +8,10 @@ contact_nickname: NewYorck Internet AG
 contacts:
   - newyorck@so36.net
 
-
 hosts:
   - hostname: newyorck-core
     role: corerouter
-    model: "ubnt_edgerouter-x"
-    wireless_profile: disable
-    flow_offload: hw
+    model: "x86-64"
 
   - hostname: newyorck-ap-1a
     role: ap
@@ -83,10 +80,10 @@ snmp_devices:
     address: 10.31.155.226
     snmp_profile: tplink
 
-  # TL-SG2424
-  - hostname: newyorck-switch2
-    address: 10.31.155.227
-    snmp_profile: tplink
+  # # TL-SG2424
+  # - hostname: newyorck-switch2
+  #   address: 10.31.155.227
+  #   snmp_profile: tplink
 
   # TL-SG3424P
   - hostname: newyorck-switch3
@@ -102,7 +99,6 @@ snmp_devices:
 ipv6_prefix: "2001:bf7:830:a900::/56"
 
 networks:
-
   # DHCP with filtering and isolation
   - vid: 40
     role: dhcp
@@ -135,7 +131,7 @@ networks:
     assignments:
       newyorck-core: 1
       newyorck-switch1: 2
-      newyorck-switch2: 3
+      # newyorck-switch2: 3
       newyorck-switch3: 4
       newyorck-ap-1a: 5
       newyorck-ap-1b: 6
@@ -168,7 +164,6 @@ networks:
   # UPLK - 10.31.155.192/29 as /32
   - vid: 50
     role: uplink
-    untagged: true
 
   - role: tunnel
     ifname: ts_wg0

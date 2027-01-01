@@ -20,11 +20,6 @@ snmp_devices:
     address: 10.31.83.50
     snmp_profile: edgerouter
 
-  # present but powered down
-  # - hostname: saarbruecker-hds
-  #   address: 10.31.83.51
-  #   snmp_profile: mikrotik_60g
-
   - hostname: saarbruecker-sama
     address: 10.31.83.52
     snmp_profile: af60
@@ -48,19 +43,11 @@ mgmt:
   assignments:
     saarbruecker-gw: 1 # .49
     saarbruecker-sw: 2 # .50
-    # saarbruecker-hds: 3 # .51 (powered down)
     saarbruecker-sama: 4 # .52
     saarbruecker-segen: 5 # .53
 
 # Mesh Network: 10.31.83.56/30
 mesh_links:
-  - name: mesh_hds
-    ifname: eth4.10
-    ipv4: 10.31.83.56/32
-    ipv6: 2001:bf7:760:2200::1/128
-    mesh_metric: 128
-    ptp: true
-
   - name: mesh_sama
     ifname: eth4.11
     ipv4: 10.31.83.57/32

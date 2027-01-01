@@ -1,5 +1,10 @@
 ---
 
+# 6 GHz primaries are 1,5,9,... — 39 is only valid as an 80 MHz *center*, not a primary.
+# 37-80 → primary PSC 37, center 39 (first common 80 MHz block).
+all__channel_assignments_11ax_standard__to_merge:
+  default: "37-80"
+
 all__channel_assignments_11a_standard__to_merge:
   default: "36-20"
 
@@ -9,9 +14,12 @@ all__channel_assignments_11g_standard__to_merge:
 all__channel_assignments_11a_mesh__to_merge:
   default: "36-20"
 
+
 all__wireless_profiles__to_merge:
   - name: disable
     devices:
+      - radio: 11ax_standard
+        disabled: true
       - radio: 11a_standard
         disabled: true
       - radio: 11g_standard
@@ -23,7 +31,7 @@ all__wireless_profiles__to_merge:
     ifaces:
       - mode: mesh
         mesh_id: Mesh-Freifunk-Berlin
-        radio: [11a_standard, 11g_standard, 11a_mesh]
+        radio: [11ax_standard, 11a_standard, 11g_standard, 11a_mesh]
         mcast_rate: 12000
         mesh_fwding: 0
         mesh_nolearn: 1
@@ -31,6 +39,7 @@ all__wireless_profiles__to_merge:
 
   - name: ap_only
     ifaces:
+      # Open / pre-RSNA is not allowed on 6 GHz — keep it off 11ax_standard.
       - mode: ap
         ssid: berlin.freifunk.net
         encryption: none
@@ -42,12 +51,13 @@ all__wireless_profiles__to_merge:
         ssid: berlin.freifunk.net Encrypted
         encryption: owe
         network: dhcp
-        radio: [11a_standard, 11g_standard]
+        radio: [11ax_standard, 11a_standard, 11g_standard]
         ifname_hint: ffowe
         ieee80211w: 2
 
   - name: freifunk_default
     ifaces:
+      # Open / pre-RSNA is not allowed on 6 GHz — keep it off 11ax_standard.
       - mode: ap
         ssid: berlin.freifunk.net
         encryption: none
@@ -59,13 +69,13 @@ all__wireless_profiles__to_merge:
         ssid: berlin.freifunk.net Encrypted
         encryption: owe
         network: dhcp
-        radio: [11a_standard, 11g_standard]
+        radio: [11ax_standard, 11a_standard, 11g_standard]
         ifname_hint: ffowe
         ieee80211w: 2
 
       - mode: mesh
         mesh_id: Mesh-Freifunk-Berlin
-        radio: [11a_standard, 11g_standard, 11a_mesh]
+        radio: [11ax_standard, 11a_standard, 11g_standard, 11a_mesh]
         mcast_rate: 12000
         mesh_fwding: 0
         mesh_nolearn: 1
@@ -105,13 +115,13 @@ all__wireless_profiles__to_merge:
         radio: [11a_standard, 11g_standard]
         ifname_hint: ff
 
-      # - mode: ap
-      #   ssid: freifunk.hacrafu.de owe
-      #   encryption: owe
-      #   network: dhcp
-      #   radio: [11a_standard, 11g_standard]
-      #   ifname_hint: ffowe
-      #   ieee80211w: 2
+      - mode: ap
+        ssid: freifunk.hacrafu.de owe
+        encryption: owe
+        network: dhcp
+        radio: [11a_standard, 11g_standard]
+        ifname_hint: ffowe
+        ieee80211w: 2
 
       - mode: mesh
         mesh_id: Mesh-Freifunk-Berlin
@@ -130,10 +140,10 @@ all__wireless_profiles__to_merge:
         radio: [11a_standard, 11g_standard]
         ifname_hint: ff
 
-      # - mode: ap
-      #   ssid: freifunk.hacrafu.de owe
-      #   encryption: owe
-      #   network: dhcp
-      #   radio: [11a_standard, 11g_standard]
-      #   ifname_hint: ffowe
-      #   ieee80211w: 2
+      - mode: ap
+        ssid: freifunk.hacrafu.de owe
+        encryption: owe
+        network: dhcp
+        radio: [11a_standard, 11g_standard]
+        ifname_hint: ffowe
+        ieee80211w: 2

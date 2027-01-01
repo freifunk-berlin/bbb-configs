@@ -21,6 +21,12 @@ collectd_ping_hosts:
   - 1.1.1.1
   - 2606:4700:4700::1111
 
+prometheus_push_ping_hosts:
+  - 9.9.9.9
+  - ping.berlin.freifunk.net
+  - 194.150.168.168
+  - 2620:fe::fe
+
 # Preserve following files (allow list)
 sysupgrade_preserve_custom_files:
   - /etc/shadow
@@ -34,16 +40,19 @@ image_search_pattern: "*-sysupgrade.*"
 
 all__sysctl__to_merge:
   # when oom kicks in most likely something broke. Panic/Reboot then
+  # (OpenWrt sets kernel.panic=3)
   vm.panic_on_oom: 1
 
-  # resolves an issue where oom acting to early
-  vm.overcommit_memory: 2
-
-  # especially on low mem devices this is important
-  vm.min_free_kbytes: 1024
-
 ## Routing Section:
+# Run Babel only and leave out OLSR (packages, config and policy routing rules)
+bird_only: false
+
 freifunk_global_prefix: 2001:bf7::/32
+
+# IPv4 networks Babel accepts routes for from the mesh, besides the default
+# route. Routes for other networks, e.g. a public DNS server, are rejected.
+freifunk_global_ipv4_prefixes:
+  - 10.0.0.0/8
 
 # Default mesh metric in inbound direction (rxcost) for normal mesh links
 mesh_metric_default_in: 512
